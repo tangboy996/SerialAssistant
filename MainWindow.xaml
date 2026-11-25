@@ -119,8 +119,7 @@
                                           SelectionChanged="reflushCheckText" />
                                 <TextBox Text="{Binding sendCheckText}" IsReadOnly="True" VerticalAlignment="Center" />
                             </UniformGrid>
-                            <Button Content="发送" Grid.Column="2" Margin="10,0,10,0" FontSize="16" FontWeight="Black"
-                                    Foreground="#FF838383" IsEnabled="{Binding commIsOpen}" Command="{Binding SendCommand}" />
+                            <Button Content="发送" Grid.Column="2" Margin="10,0,10,0" FontSize="16" FontWeight="Black" IsEnabled="{Binding commIsOpen}" Command="{Binding SendCommand}" />
                         </Grid>
                     </GroupBox>
                 </Grid>

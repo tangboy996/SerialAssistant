@@ -224,7 +224,33 @@ namespace SerialAssistant
         public bool enableClcSend
         {
             get { return _enableClcSend; }
-            set { SetField(ref _enableClcSend, value); }
+            set
+            {
+                if (!SetField(ref _enableClcSend, value)) return;
+                if (!value)
+                {
+                    clcErrorNotified = false;
+                    return;
+                }
+
+                if (!commIsOpen)
+                {
+                    MessageBox.Show("请先打开串口（“串口配置”里的开关按钮），循环发送才会开始。", "提示");
+                }
+                else if (!hasClcContent() && string.IsNullOrEmpty(sendText))
+                {
+                    MessageBox.Show("循环发送表里没有可发送的内容：请点“添加”后填写内容，并勾选该行的“使能”。", "提示");
+                }
+            }
+        }
+
+        private bool hasClcContent()
+        {
+            foreach (clcSendDataClass item in list_clcSend)
+            {
+                if (item.enable && !string.IsNullOrEmpty(item.content)) return true;
+            }
+            return false;
         }
 
         private string _clcInterval;
@@ -489,31 +515,38 @@ namespace SerialAssistant
 
         // ------------------- 发送 -------------------
 
+        private string lastSendError;
+        private DateTime lastClcErrorShow = DateTime.MinValue;
+
         public void send(string text)
         {
-            sendInternal(text, false);
+            trySend(text, false);
         }
 
         public void sendFromUi(string text)
         {
-            sendInternal(text, true);
+            trySend(text, true);
         }
 
-        private void sendInternal(string text, bool showMessage)
+        private bool trySend(string text, bool showMessage)
         {
             if (!commIsOpen || serialPort == null)
             {
+                lastSendError = "串口未打开";
                 if (showMessage) MessageBox.Show("请先打开串口。", "提示");
-                return;
+                return false;
             }
-            if (string.IsNullOrEmpty(text)) return;
+            if (string.IsNullOrEmpty(text)) return true;
 
             byte[] body = parseTextToBytes(text);
             if (body == null)
             {
+                lastSendError = "HEX 数据格式不正确（" + text + "）";
                 if (showMessage) MessageBox.Show("请输入正确的HEX数据。", "提示");
-                return;
+                return false;
             }
+            // 与原程序一致：纯空格 / 空内容不发送、不记行
+            if (body.Length == 0) return true;
 
             byte[] check = checkMethod.GetCheckBytes(body);
             byte[] all = new byte[body.Length + check.Length];
@@ -526,8 +559,9 @@ namespace SerialAssistant
             }
             catch (Exception ex)
             {
+                lastSendError = ex.Message;
                 if (showMessage) MessageBox.Show(ex.Message, "错误");
-                return;
+                return false;
             }
 
             sendMessageNum = sendMessageNum + 1;
@@ -539,6 +573,7 @@ namespace SerialAssistant
             row.hexData = toHexString(all);
             row.asciiData = toAsciiString(all);
             addRow(row);
+            return true;
         }
 
         private void addClcSend()
@@ -576,13 +611,34 @@ namespace SerialAssistant
                         {
                             lastTimeClcSend = DateTime.Now;
                             clcSendDataClass item = getOneClcSendData();
-                            if (item != null) send(item.content);
+                            if (item != null)
+                            {
+                                if (!trySend(item.content, false)) notifyClcError();
+                            }
                         }
                     }
                 }
                 catch (Exception) { }
                 Thread.Sleep(5);
             }
+        }
+
+        private bool clcErrorNotified;
+
+        /// <summary>循环发送失败时提示一次（每次开启循环发送只提示一次，避免反复弹框）。</summary>
+        private void notifyClcError()
+        {
+            if (clcErrorNotified) return;
+            if ((DateTime.Now - lastClcErrorShow).TotalSeconds < 2) return;
+            lastClcErrorShow = DateTime.Now;
+            clcErrorNotified = true;
+
+            string message = "循环发送失败：" + (string.IsNullOrEmpty(lastSendError) ? "未知错误" : lastSendError);
+            Dispatcher dispatcher = mainWindow != null ? mainWindow.Dispatcher : Dispatcher.CurrentDispatcher;
+            dispatcher.BeginInvoke(new Action(() =>
+            {
+                MessageBox.Show(message, "提示");
+            }), DispatcherPriority.Background);
         }
 
         public clcSendDataClass getOneClcSendData()
@@ -783,15 +839,22 @@ namespace SerialAssistant
 
             if (isSendHex)
             {
-                string clean = text.Replace("0x", "").Replace("0X", "");
-                clean = clean.Replace(" ", "").Replace("\t", "").Replace("\r", "").Replace("\n", "");
-                clean = clean.Replace(",", "").Replace("-", "").Replace(";", "");
-                if (clean.Length == 0) return new byte[0];
-                if (clean.Length % 2 != 0) return null;
+                if (text.Trim().Length == 0) return new byte[0];
+
+                // 与原程序一致：只保留十六进制字符，其余字符（空格、逗号、换行等）全部丢弃
+                StringBuilder hex = new StringBuilder(text.Length);
+                foreach (char c in text)
+                {
+                    if (Uri.IsHexDigit(c)) hex.Append(c);
+                }
+                string clean = hex.ToString();
+                if (clean.Length == 0) clean = "0";
+                // 奇数位时末尾补 0（原程序行为：123456789 => 12 34 56 78 90，34567 => 34 56 70）
+                if (clean.Length % 2 != 0) clean += "0";
+
                 List<byte> result = new List<byte>();
                 for (int i = 0; i < clean.Length; i += 2)
                 {
-                    if (!Uri.IsHexDigit(clean[i]) || !Uri.IsHexDigit(clean[i + 1])) return null;
                     result.Add((byte)Convert.ToInt32(clean.Substring(i, 2), 16));
                 }
                 return result.ToArray();
