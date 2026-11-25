@@ -525,7 +525,36 @@ namespace SerialAssistant
 
         public void sendFromUi(string text)
         {
+            text = completeHexTail(text);
             trySend(text, true);
+        }
+
+        /// <summary>
+        /// HEX 模式下若最后落单一个十六进制位，点击发送时把它补 0 并同步显示到输入框。
+        /// 例如 "12 34 56 78 9E E1 1" => "12 34 56 78 9E E1 10"
+        /// </summary>
+        private string completeHexTail(string text)
+        {
+            if (!isSendHex) return text;
+            if (string.IsNullOrEmpty(text) || text.Trim().Length == 0) return text;
+
+            StringBuilder hex = new StringBuilder(text.Length);
+            foreach (char c in text)
+            {
+                if (Uri.IsHexDigit(c)) hex.Append(char.ToUpperInvariant(c));
+            }
+            if (hex.Length == 0 || hex.Length % 2 == 0) return text;
+
+            hex.Append('0');
+            StringBuilder result = new StringBuilder(hex.Length + hex.Length / 2);
+            for (int i = 0; i < hex.Length; i++)
+            {
+                if (i > 0 && i % 2 == 0) result.Append(' ');
+                result.Append(hex[i]);
+            }
+            string complete = result.ToString();
+            sendText = complete;
+            return complete;
         }
 
         private bool trySend(string text, bool showMessage)
