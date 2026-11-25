@@ -1,0 +1,854 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO.Ports;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+
+namespace SerialAssistant
+{
+    public class MainWindowModel : NotifyPropertyChanged
+    {
+        // ---- 与原程序保持一致的公开字段 ----
+        public MainWindow mainWindow;
+        public Thread th;
+        public SerialPort serialPort;
+        public DateTime lastTimeClcSend = DateTime.Now;
+        public int clcSendIndex = 0;
+        public bool stopThread = false;
+        public ScrollViewer visualChild;
+
+        public ObservableCollection<OneSerialDataClass> list_allData { get; set; }
+        public ObservableCollection<clcSendDataClass> list_clcSend { get; set; }
+        public ObservableCollection<conditionSendDataClass> list_conditionSend { get; set; }
+
+        public ObservableCollection<string> commPortArr { get; set; }
+        public List<checkBase> checkArr { get; set; }
+        public List<int> bandRateArr { get; set; }
+        public List<int> dataBitsArr { get; set; }
+        public List<string> verfyBitsArr { get; set; }
+        public List<int> stopBitsArr { get; set; }
+
+        public ICommand SendCommand { get; set; }
+        public ICommand OpenCommCommand { get; set; }
+        public ICommand addClcSendCommand { get; set; }
+        public ICommand addConditionSendCommand { get; set; }
+
+        public MainWindowModel(MainWindow mainWindow)
+        {
+            this.mainWindow = mainWindow;
+
+            Title = "五味子串口调试助手3.0    BUG联系Tel：15502019059";
+
+            checkArr = new List<checkBase>();
+            checkArr.Add(new checkNoneCheck());
+            checkArr.Add(new CheckSum16());
+            checkArr.Add(new CheckSum32());
+            checkArr.Add(new CheckSum8());
+            checkArr.Add(new CRC16CCITT_NEG());
+            checkArr.Add(new CRC16CCITT());
+            checkArr.Add(new CRC16RTU());
+            checkArr.Add(new CRC8());
+            _checkMethod = checkArr[0];
+
+            bandRateArr = new List<int> { 1000, 1200, 2400, 4800, 9600, 14400, 19200, 38400, 56000, 57600, 115200, 194000 };
+            _bandRate = 4800;
+
+            dataBitsArr = new List<int> { 5, 6, 7, 8 };
+            _dataBits = 8;
+
+            verfyBitsArr = new List<string> { "None", "Odd", "Even", "Mark", "Space" };
+            _verfyBits = "None";
+
+            stopBitsArr = new List<int> { 1, 2 };
+            _stopBits = 1;
+
+            commPortArr = new ObservableCollection<string>();
+            refreshCommPortArr();
+
+            list_allData = new ObservableCollection<OneSerialDataClass>();
+            list_clcSend = new ObservableCollection<clcSendDataClass>();
+            list_conditionSend = new ObservableCollection<conditionSendDataClass>();
+
+            _clcInterval = "0";
+
+            SendCommand = new DelegateCommand(() => sendFromUi(_sendText));
+            OpenCommCommand = new DelegateCommand(() =>
+            {
+                if (commIsOpen) closeComm();
+                else openComm();
+            });
+            addClcSendCommand = new DelegateCommand(addClcSend);
+            addConditionSendCommand = new DelegateCommand(addConditionSend);
+
+            th = new Thread(clcSendThread);
+            th.IsBackground = true;
+            th.Start();
+        }
+
+        // ------------------- 属性 -------------------
+
+        private string _title;
+        public string Title
+        {
+            get { return _title; }
+            set { SetField(ref _title, value); }
+        }
+
+        private string _commPort;
+        public string commPort
+        {
+            get { return _commPort; }
+            set { SetField(ref _commPort, value); }
+        }
+
+        private int _bandRate;
+        public int bandRate
+        {
+            get { return _bandRate; }
+            set { SetField(ref _bandRate, value); }
+        }
+
+        private int _dataBits;
+        public int dataBits
+        {
+            get { return _dataBits; }
+            set { SetField(ref _dataBits, value); }
+        }
+
+        private string _verfyBits;
+        public string verfyBits
+        {
+            get { return _verfyBits; }
+            set { SetField(ref _verfyBits, value); }
+        }
+
+        private int _stopBits;
+        public int stopBits
+        {
+            get { return _stopBits; }
+            set { SetField(ref _stopBits, value); }
+        }
+
+        private bool _commIsOpen;
+        public bool commIsOpen
+        {
+            get { return _commIsOpen; }
+            set
+            {
+                if (SetField(ref _commIsOpen, value))
+                {
+                    CommandManager.InvalidateRequerySuggested();
+                }
+            }
+        }
+
+        private bool _isSendHex = true;
+        public bool isSendHex
+        {
+            get { return _isSendHex; }
+            set
+            {
+                if (SetField(ref _isSendHex, value)) updateCheckText();
+            }
+        }
+
+        private bool _isDisplayHex = true;
+        public bool isDisplayHex
+        {
+            get { return _isDisplayHex; }
+            set { SetField(ref _isDisplayHex, value); }
+        }
+
+        private bool _isDisplayAscii = false;
+        public bool isDisplayAscii
+        {
+            get { return _isDisplayAscii; }
+            set { SetField(ref _isDisplayAscii, value); }
+        }
+
+        private int _sendMessageNum = 0;
+        public int sendMessageNum
+        {
+            get { return _sendMessageNum; }
+            set { SetField(ref _sendMessageNum, value); }
+        }
+
+        private int _sendBytesNum = 0;
+        public int sendBytesNum
+        {
+            get { return _sendBytesNum; }
+            set { SetField(ref _sendBytesNum, value); }
+        }
+
+        private int _reciveMessageNum = 0;
+        public int reciveMessageNum
+        {
+            get { return _reciveMessageNum; }
+            set { SetField(ref _reciveMessageNum, value); }
+        }
+
+        private int _reciveBytesNum = 0;
+        public int reciveBytesNum
+        {
+            get { return _reciveBytesNum; }
+            set { SetField(ref _reciveBytesNum, value); }
+        }
+
+        private string _sendText = "";
+        public string sendText
+        {
+            get { return _sendText; }
+            set
+            {
+                if (SetField(ref _sendText, value)) updateCheckText();
+            }
+        }
+
+        private string _sendCheckText = "";
+        public string sendCheckText
+        {
+            get { return _sendCheckText; }
+            set { SetField(ref _sendCheckText, value); }
+        }
+
+        private bool _enableClcSend = false;
+        public bool enableClcSend
+        {
+            get { return _enableClcSend; }
+            set { SetField(ref _enableClcSend, value); }
+        }
+
+        private string _clcInterval;
+        public string clcInterval
+        {
+            get { return _clcInterval; }
+            set { SetField(ref _clcInterval, value); }
+        }
+
+        private bool _enableConditionSend = false;
+        public bool enableConditionSend
+        {
+            get { return _enableConditionSend; }
+            set { SetField(ref _enableConditionSend, value); }
+        }
+
+        private bool _enableReciveFilter = false;
+        public bool enableReciveFilter
+        {
+            get { return _enableReciveFilter; }
+            set { SetField(ref _enableReciveFilter, value); }
+        }
+
+        private string _filterText = "";
+        public string filterText
+        {
+            get { return _filterText; }
+            set { SetField(ref _filterText, value); }
+        }
+
+        private string _helpFilterString = "如：b[0] = 0xEB && b[1] = 0x90 || b[5] = 0x55";
+        public string helpFilterString
+        {
+            get { return _helpFilterString; }
+            set { SetField(ref _helpFilterString, value); }
+        }
+
+        private bool _isPauseDisplay = false;
+        public bool isPauseDisplay
+        {
+            get { return _isPauseDisplay; }
+            set { SetField(ref _isPauseDisplay, value); }
+        }
+
+        private bool _isAutoScroll = true;
+        public bool isAutoScroll
+        {
+            get { return _isAutoScroll; }
+            set { SetField(ref _isAutoScroll, value); }
+        }
+
+        private checkBase _checkMethod;
+        public checkBase checkMethod
+        {
+            get { return _checkMethod; }
+            set
+            {
+                if (SetField(ref _checkMethod, value)) updateCheckText();
+            }
+        }
+
+        // ------------------- 端口 -------------------
+
+        public void refreshCommPortArr()
+        {
+            string[] ports;
+            try { ports = SerialPort.GetPortNames(); }
+            catch (Exception) { return; }
+
+            if (ports == null) return;
+
+            // 保持当前选择
+            foreach (string p in ports)
+            {
+                if (!commPortArr.Contains(p)) commPortArr.Add(p);
+            }
+            for (int i = commPortArr.Count - 1; i >= 0; i--)
+            {
+                if (!ports.Contains(commPortArr[i]))
+                {
+                    if (commPortArr[i] == commPort) commPort = null;
+                    commPortArr.RemoveAt(i);
+                }
+            }
+
+            if (ports.Length > 0)
+            {
+                if (string.IsNullOrEmpty(commPort) || !ports.Contains(commPort)) commPort = ports[0];
+            }
+        }
+
+        private void openComm()
+        {
+            if (string.IsNullOrEmpty(commPort))
+            {
+                MessageBox.Show("请选择串口。", "提示");
+                return;
+            }
+
+            try
+            {
+                serialPort = new SerialPort(
+                    commPort,
+                    bandRate,
+                    (Parity)Enum.Parse(typeof(Parity), verfyBits),
+                    dataBits,
+                    (StopBits)stopBits);
+                serialPort.ReadTimeout = 1000;
+                serialPort.WriteTimeout = 1000;
+                serialPort.Open();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                MessageBox.Show("对端口的访问被拒绝。", "错误");
+                serialPort = null;
+                return;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "错误");
+                serialPort = null;
+                return;
+            }
+
+            commIsOpen = true;
+            stopThread = false;
+            Thread t = new Thread(reciveThread);
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        private void closeComm()
+        {
+            commIsOpen = false;
+            try
+            {
+                if (serialPort != null && serialPort.IsOpen) serialPort.Close();
+            }
+            catch (Exception) { }
+            serialPort = null;
+        }
+
+        public void closeAll()
+        {
+            stopThread = true;
+            closeComm();
+            if (th != null && th.IsAlive) th.Join(500);
+        }
+
+        // ------------------- 接收 -------------------
+
+        public void reciveThread(object obj)
+        {
+            while (!stopThread && commIsOpen)
+            {
+                try
+                {
+                    SerialPort sp = serialPort;
+                    if (sp == null) break;
+                    int n = sp.BytesToRead;
+                    if (n > 0)
+                    {
+                        byte[] buffer = new byte[n];
+                        int read = sp.Read(buffer, 0, n);
+                        if (read > 0) onRecive(buffer, read);
+                    }
+                    else
+                    {
+                        Thread.Sleep(5);
+                    }
+                }
+                catch (Exception)
+                {
+                    Thread.Sleep(30);
+                }
+            }
+        }
+
+        private void onRecive(byte[] buffer, int count)
+        {
+            reciveMessageNum = reciveMessageNum + 1;
+            reciveBytesNum = reciveBytesNum + count;
+
+            byte[] data = new byte[count];
+            Array.Copy(buffer, data, count);
+
+            // 条件发送
+            if (enableConditionSend) checkConditionSend(data);
+
+            // 接收过滤
+            bool display = true;
+            if (enableReciveFilter)
+            {
+                display = isSatisfaction(data);
+            }
+
+            if (!display || isPauseDisplay) return;
+
+            OneSerialDataClass row = new OneSerialDataClass();
+            row.inOrOut = "IN";
+            row.buildTime = DateTime.Now.ToString("HH:mm:ss.fff");
+            row.hexData = toHexString(data);
+            row.asciiData = toAsciiString(data);
+
+            addRow(row);
+        }
+
+        private void checkConditionSend(byte[] data)
+        {
+            foreach (conditionSendDataClass item in list_conditionSend.ToArray())
+            {
+                if (!item.enable) continue;
+                if (string.IsNullOrEmpty(item.reciveText)) continue;
+
+                byte[] recive = parseTextToBytes(item.reciveText);
+                if (recive == null || recive.Length == 0) continue;
+
+                if (indexOf(data, recive) >= 0)
+                {
+                    send(item.sendText);
+                }
+            }
+        }
+
+        private static int indexOf(byte[] source, byte[] target)
+        {
+            if (target.Length == 0 || source.Length < target.Length) return -1;
+            for (int i = 0; i <= source.Length - target.Length; i++)
+            {
+                bool match = true;
+                for (int j = 0; j < target.Length; j++)
+                {
+                    if (source[i + j] != target[j]) { match = false; break; }
+                }
+                if (match) return i;
+            }
+            return -1;
+        }
+
+        public void addRow(OneSerialDataClass row)
+        {
+            Dispatcher dispatcher = mainWindow != null ? mainWindow.Dispatcher : Dispatcher.CurrentDispatcher;
+            dispatcher.BeginInvoke(new Action(() =>
+            {
+                list_allData.Add(row);
+                reflushDataView();
+            }), DispatcherPriority.Background);
+        }
+
+        public void reflushDataView()
+        {
+            if (mainWindow == null) return;
+            if (!isAutoScroll) return;
+            if (list_allData.Count == 0) return;
+            try
+            {
+                OneSerialDataClass last = list_allData[list_allData.Count - 1];
+                mainWindow.dataGrid_recive.ScrollIntoView(last);
+            }
+            catch (Exception) { }
+        }
+
+        // ------------------- 发送 -------------------
+
+        public void send(string text)
+        {
+            sendInternal(text, false);
+        }
+
+        public void sendFromUi(string text)
+        {
+            sendInternal(text, true);
+        }
+
+        private void sendInternal(string text, bool showMessage)
+        {
+            if (!commIsOpen || serialPort == null)
+            {
+                if (showMessage) MessageBox.Show("请先打开串口。", "提示");
+                return;
+            }
+            if (string.IsNullOrEmpty(text)) return;
+
+            byte[] body = parseTextToBytes(text);
+            if (body == null)
+            {
+                if (showMessage) MessageBox.Show("请输入正确的HEX数据。", "提示");
+                return;
+            }
+
+            byte[] check = checkMethod.GetCheckBytes(body);
+            byte[] all = new byte[body.Length + check.Length];
+            Array.Copy(body, 0, all, 0, body.Length);
+            Array.Copy(check, 0, all, body.Length, check.Length);
+
+            try
+            {
+                serialPort.Write(all, 0, all.Length);
+            }
+            catch (Exception ex)
+            {
+                if (showMessage) MessageBox.Show(ex.Message, "错误");
+                return;
+            }
+
+            sendMessageNum = sendMessageNum + 1;
+            sendBytesNum = sendBytesNum + all.Length;
+
+            OneSerialDataClass row = new OneSerialDataClass();
+            row.inOrOut = "OUT";
+            row.buildTime = DateTime.Now.ToString("HH:mm:ss.fff");
+            row.hexData = toHexString(all);
+            row.asciiData = toAsciiString(all);
+            addRow(row);
+        }
+
+        private void addClcSend()
+        {
+            clcSendDataClass item = new clcSendDataClass();
+            item.enable = true;
+            item.content = "";
+            list_clcSend.Add(item);
+        }
+
+        private void addConditionSend()
+        {
+            conditionSendDataClass item = new conditionSendDataClass();
+            item.enable = true;
+            item.reciveText = "";
+            item.sendText = "";
+            list_conditionSend.Add(item);
+        }
+
+        // ------------------- 循环发送 -------------------
+
+        private void clcSendThread()
+        {
+            while (!stopThread)
+            {
+                try
+                {
+                    if (enableClcSend && commIsOpen)
+                    {
+                        int interval = 0;
+                        int.TryParse(clcInterval, out interval);
+                        if (interval <= 0) interval = 1;
+
+                        if ((DateTime.Now - lastTimeClcSend).TotalMilliseconds >= interval)
+                        {
+                            lastTimeClcSend = DateTime.Now;
+                            clcSendDataClass item = getOneClcSendData();
+                            if (item != null) send(item.content);
+                        }
+                    }
+                }
+                catch (Exception) { }
+                Thread.Sleep(5);
+            }
+        }
+
+        public clcSendDataClass getOneClcSendData()
+        {
+            List<clcSendDataClass> enableList = new List<clcSendDataClass>();
+            foreach (clcSendDataClass item in list_clcSend.ToArray())
+            {
+                if (item.enable && !string.IsNullOrEmpty(item.content)) enableList.Add(item);
+            }
+            if (enableList.Count == 0) return null;
+
+            if (clcSendIndex >= enableList.Count) clcSendIndex = 0;
+            clcSendDataClass result = enableList[clcSendIndex];
+            clcSendIndex = (clcSendIndex + 1) % enableList.Count;
+            return result;
+        }
+
+        // ------------------- 校验值显示 -------------------
+
+        public void reflushCheckText()
+        {
+            updateCheckText();
+        }
+
+        private void updateCheckText()
+        {
+            byte[] body = parseTextToBytes(sendText);
+            string text = "";
+            if (body != null && body.Length > 0 && checkMethod != null)
+            {
+                byte[] check = checkMethod.GetCheckBytes(body);
+                text = toHexString(check);
+            }
+            sendCheckText = text;
+        }
+
+        // ------------------- 过滤表达式 -------------------
+
+        /// <summary>解析 "b[0] = 0xEB" 形式的单个条件。</summary>
+        public bool parseFilter(string s, out int index, out byte value)
+        {
+            index = -1;
+            value = 0;
+            if (string.IsNullOrEmpty(s)) return false;
+
+            Cursor c = new Cursor(s.Trim());
+            return readCondition(c, out index, out value) && c.atEnd();
+        }
+
+        /// <summary>判断数据是否满足过滤表达式。</summary>
+        public bool isSatisfaction(byte[] data)
+        {
+            return isSatisfaction(data, null);
+        }
+
+        public bool isSatisfaction(OneSerialDataClass oneData, Dictionary<int, byte> dic)
+        {
+            if (dic == null) return true;
+            byte[] data = parseTextToBytes(oneData.hexData);
+            if (data == null) return true;
+            foreach (KeyValuePair<int, byte> pair in dic)
+            {
+                if (pair.Key < 0 || pair.Key >= data.Length) return false;
+                if (data[pair.Key] != pair.Value) return false;
+            }
+            return true;
+        }
+
+        private bool isSatisfaction(byte[] data, object dummy)
+        {
+            if (string.IsNullOrEmpty(filterText)) return true;
+            Cursor c = new Cursor(filterText);
+            try
+            {
+                bool result = readOr(c, data);
+                return result;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+
+        private class Cursor
+        {
+            public string text;
+            public int pos;
+
+            public Cursor(string text)
+            {
+                this.text = text;
+                this.pos = 0;
+            }
+
+            public bool atEnd()
+            {
+                skipSpace();
+                return pos >= text.Length;
+            }
+
+            public void skipSpace()
+            {
+                while (pos < text.Length && (text[pos] == ' ' || text[pos] == '\t')) pos++;
+            }
+
+            public bool startsWith(string s)
+            {
+                skipSpace();
+                return pos + s.Length <= text.Length && text.Substring(pos, s.Length) == s;
+            }
+        }
+
+        private bool readOr(Cursor c, byte[] data)
+        {
+            bool result = readAnd(c, data);
+            while (c.startsWith("||"))
+            {
+                c.pos += 2;
+                bool right = readAnd(c, data);
+                result = result || right;
+            }
+            return result;
+        }
+
+        private bool readAnd(Cursor c, byte[] data)
+        {
+            bool result = readFactor(c, data);
+            while (c.startsWith("&&"))
+            {
+                c.pos += 2;
+                bool right = readFactor(c, data);
+                result = result && right;
+            }
+            return result;
+        }
+
+        private bool readFactor(Cursor c, byte[] data)
+        {
+            c.skipSpace();
+            if (c.pos < c.text.Length && c.text[c.pos] == '(')
+            {
+                c.pos++;
+                bool result = readOr(c, data);
+                c.skipSpace();
+                if (c.pos < c.text.Length && c.text[c.pos] == ')') c.pos++;
+                return result;
+            }
+
+            int index;
+            byte value;
+            if (!readCondition(c, out index, out value)) return true;
+            if (data == null || index < 0 || index >= data.Length) return false;
+            return data[index] == value;
+        }
+
+        private bool readCondition(Cursor c, out int index, out byte value)
+        {
+            index = -1;
+            value = 0;
+            c.skipSpace();
+            if (c.pos >= c.text.Length) return false;
+            if (c.text[c.pos] != 'b' && c.text[c.pos] != 'B') return false;
+            c.pos++;
+
+            c.skipSpace();
+            if (c.pos >= c.text.Length || c.text[c.pos] != '[') return false;
+            c.pos++;
+
+            c.skipSpace();
+            int start = c.pos;
+            while (c.pos < c.text.Length && char.IsDigit(c.text[c.pos])) c.pos++;
+            if (c.pos == start) return false;
+            index = int.Parse(c.text.Substring(start, c.pos - start));
+            c.skipSpace();
+            if (c.pos >= c.text.Length || c.text[c.pos] != ']') return false;
+            c.pos++;
+
+            c.skipSpace();
+            if (c.startsWith("==")) c.pos += 2;
+            else if (c.pos < c.text.Length && c.text[c.pos] == '=') c.pos++;
+            else return false;
+
+            c.skipSpace();
+            if (c.startsWith("0x") || c.startsWith("0X")) c.pos += 2;
+            start = c.pos;
+            while (c.pos < c.text.Length && Uri.IsHexDigit(c.text[c.pos])) c.pos++;
+            if (c.pos == start || c.pos - start > 2) return false;
+            value = (byte)int.Parse(c.text.Substring(start, c.pos - start), NumberStyles.HexNumber);
+            return true;
+        }
+
+        // ------------------- 数据转换 -------------------
+
+        /// <summary>把输入框文本转成字节数组：HEX 模式按十六进制，ASCII 模式按 GB2312。</summary>
+        public byte[] parseTextToBytes(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return new byte[0];
+
+            if (isSendHex)
+            {
+                string clean = text.Replace("0x", "").Replace("0X", "");
+                clean = clean.Replace(" ", "").Replace("\t", "").Replace("\r", "").Replace("\n", "");
+                clean = clean.Replace(",", "").Replace("-", "").Replace(";", "");
+                if (clean.Length == 0) return new byte[0];
+                if (clean.Length % 2 != 0) return null;
+                List<byte> result = new List<byte>();
+                for (int i = 0; i < clean.Length; i += 2)
+                {
+                    if (!Uri.IsHexDigit(clean[i]) || !Uri.IsHexDigit(clean[i + 1])) return null;
+                    result.Add((byte)Convert.ToInt32(clean.Substring(i, 2), 16));
+                }
+                return result.ToArray();
+            }
+
+            return Encoding.GetEncoding("gb2312").GetBytes(text);
+        }
+
+        public string toHexString(byte[] data)
+        {
+            if (data == null || data.Length == 0) return "";
+            StringBuilder sb = new StringBuilder(data.Length * 3);
+            for (int i = 0; i < data.Length; i++)
+            {
+                if (i > 0) sb.Append(' ');
+                sb.Append(data[i].ToString("X2"));
+            }
+            return sb.ToString();
+        }
+
+        public string toAsciiString(byte[] data)
+        {
+            if (data == null || data.Length == 0) return "";
+            StringBuilder sb = new StringBuilder(data.Length);
+            foreach (byte b in data)
+            {
+                if (b >= 32 && b <= 126) sb.Append((char)b);
+                else sb.Append('.');
+            }
+            return sb.ToString();
+        }
+
+        // ------------------- 其它界面动作 -------------------
+
+        public void clearRecive()
+        {
+            list_allData.Clear();
+        }
+
+        public void resetCounter()
+        {
+            sendMessageNum = 0;
+            sendBytesNum = 0;
+            reciveMessageNum = 0;
+            reciveBytesNum = 0;
+        }
+
+        public string buildAllText()
+        {
+            StringBuilder sb = new StringBuilder();
+            int i = 0;
+            foreach (OneSerialDataClass row in list_allData)
+            {
+                if (i > 0) sb.Append("\r\n");
+                sb.Append(row.inOrOut).Append("  ").Append(row.buildTime).Append("  ");
+                sb.Append(isDisplayHex ? row.hexData : row.asciiData);
+                i++;
+            }
+            return sb.ToString();
+        }
+    }
+}

@@ -1,0 +1,306 @@
+<Window x:Class="SerialAssistant.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:SerialAssistant"
+        Title="{Binding Title}"
+        Height="640" Width="1200"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Microsoft YaHei UI" FontSize="12"
+        Closing="WindowViewBase_Closing">
+    <Window.Resources>
+        <local:InvertConverter x:Key="InvertConverter" />
+        <Style TargetType="DataGrid">
+            <Setter Property="BorderBrush" Value="#FFD5DFE5" />
+            <Setter Property="Margin" Value="-5,-5,-5,-5" />
+            <Setter Property="SelectionUnit" Value="Cell" />
+            <Setter Property="AutoGenerateColumns" Value="False" />
+            <Setter Property="CanUserReorderColumns" Value="False" />
+            <Setter Property="CanUserResizeColumns" Value="False" />
+            <Setter Property="CanUserSortColumns" Value="False" />
+            <Setter Property="EnableRowVirtualization" Value="False" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Visible" />
+            <Setter Property="CanUserAddRows" Value="False" />
+            <Setter Property="RowHeaderWidth" Value="0" />
+            <Setter Property="HorizontalGridLinesBrush" Value="#FFD5DFE5" />
+            <Setter Property="VerticalGridLinesBrush" Value="#FFD5DFE5" />
+        </Style>
+        <Style x:Key="dataGridTextBlock" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <local:OnOffPicSourceConverterConverter x:Key="OnOffPicSourceConverterConverter" />
+    </Window.Resources>
+    <Grid Margin="10,10,10,10">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="7*" />
+            <ColumnDefinition Width="3*" />
+        </Grid.ColumnDefinitions>
+        <DockPanel Grid.Column="0">
+            <DockPanel Height="180" DockPanel.Dock="Bottom">
+                <GroupBox Header="串口配置" Width="200" Margin="2,2,2,2">
+                    <DockPanel>
+                        <UniformGrid DockPanel.Dock="Bottom" Rows="1" Columns="2">
+                            <Border />
+                            <Button Height="30" HorizontalAlignment="Left" Margin="0,2,0,-5"
+                                    Command="{Binding OpenCommCommand}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Image Height="30" Stretch="Uniform"
+                                               Source="{Binding commIsOpen, Converter={StaticResource OnOffPicSourceConverterConverter}}" />
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </UniformGrid>
+                        <UniformGrid Rows="5" Columns="2">
+                            <TextBlock Text="端   口：" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <ComboBox Margin="2,2,2,2" ItemsSource="{Binding commPortArr}" SelectedItem="{Binding commPort}" MouseEnter="ComboBox_MouseEnter" />
+                            <TextBlock Text="波特率：" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <ComboBox Margin="2,2,2,2" ItemsSource="{Binding bandRateArr}" Text="{Binding bandRate}" />
+                            <TextBlock Text="数据位：" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <ComboBox Margin="2,2,2,2" ItemsSource="{Binding dataBitsArr}" Text="{Binding dataBits}" />
+                            <TextBlock Text="校   验：" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <ComboBox Margin="2,2,2,2" ItemsSource="{Binding verfyBitsArr}" SelectedItem="{Binding verfyBits}" />
+                            <TextBlock Text="停止位：" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <ComboBox Margin="2,2,2,2" ItemsSource="{Binding stopBitsArr}" Text="{Binding stopBits}" />
+                        </UniformGrid>
+                    </DockPanel>
+                </GroupBox>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="5*" />
+                        <RowDefinition Height="4*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <GroupBox Header="统计数据区 【双击重新计数】" Margin="2,2,2,2" Grid.Row="0" Grid.Column="0"
+                              MouseDoubleClick="GroupBox_MouseDoubleClick">
+                        <UniformGrid Margin="10,10,10,10" Rows="2" Columns="4">
+                            <TextBlock Text="发送报文：" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <TextBox Text="{Binding sendMessageNum}" VerticalAlignment="Center" IsReadOnly="True" />
+                            <TextBlock Text="发送字节：" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <TextBox Text="{Binding sendBytesNum}" VerticalAlignment="Center" IsReadOnly="True" />
+                            <TextBlock Text="接收报文：" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <TextBox Text="{Binding reciveMessageNum}" VerticalAlignment="Center" IsReadOnly="True" />
+                            <TextBlock Text="接收字节：" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <TextBox Text="{Binding reciveBytesNum}" VerticalAlignment="Center" IsReadOnly="True" />
+                        </UniformGrid>
+                    </GroupBox>
+                    <GroupBox Header="功能区" Margin="2,2,2,2" Grid.Row="0" Grid.Column="1">
+                        <UniformGrid Rows="2" Columns="1">
+                            <UniformGrid Rows="1" Columns="4">
+                                <CheckBox Content="显示HEX" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          IsChecked="{Binding isDisplayHex}" Checked="display_dataGridCol" Unchecked="display_dataGridCol" />
+                                <CheckBox Content="显示ASCII" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          IsChecked="{Binding isDisplayAscii}" Checked="display_dataGridCol" Unchecked="display_dataGridCol" />
+                                <RadioButton Content="发送HEX" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             IsChecked="{Binding isSendHex}" />
+                                <RadioButton Content="发送ASCII" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             IsChecked="{Binding isSendHex, Converter={StaticResource InvertConverter}}" />
+                            </UniformGrid>
+                            <UniformGrid Rows="1" Columns="3">
+                                <Button x:Name="btn_copy" Content="复制所有" Margin="10,5,10,5" Click="btn_copy_Click" />
+                                <Button x:Name="btn_clearRecive" Content="清空显示" Margin="10,5,10,5" Click="btn_clearRecive_Click" />
+                                <Button x:Name="btn_stopRecive" Content="暂停显示" Margin="10,5,10,5" Click="btn_stopRecive_Click" />
+                            </UniformGrid>
+                        </UniformGrid>
+                    </GroupBox>
+                    <GroupBox Header="发送区" Margin="2,2,2,2" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="100" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Margin="10,10,10,10" Grid.Column="0"
+                                     Text="{Binding sendText, UpdateSourceTrigger=PropertyChanged}" />
+                            <UniformGrid Grid.Column="1" Rows="2" Columns="1" Height="54" VerticalAlignment="Top">
+                                <ComboBox ItemsSource="{Binding checkArr}" SelectedItem="{Binding checkMethod}" VerticalAlignment="Center"
+                                          SelectionChanged="reflushCheckText" />
+                                <TextBox Text="{Binding sendCheckText}" IsReadOnly="True" VerticalAlignment="Center" />
+                            </UniformGrid>
+                            <Button Content="发送" Grid.Column="2" Margin="10,0,10,0" FontSize="16" FontWeight="Black"
+                                    Foreground="#FF838383" IsEnabled="{Binding commIsOpen}" Command="{Binding SendCommand}" />
+                        </Grid>
+                    </GroupBox>
+                </Grid>
+            </DockPanel>
+            <Grid>
+                <GroupBox Header="数据区" Margin="2,2,2,2">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,5,15,10">
+                            <CheckBox Content="启用接收过滤    " VerticalAlignment="Center" IsChecked="{Binding enableReciveFilter}" />
+                            <TextBox Foreground="#FF4B0082" Text="{Binding filterText, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBox.Background>
+                                    <VisualBrush Stretch="None" TileMode="None" AlignmentX="Left" Opacity="0.3">
+                                        <VisualBrush.Visual>
+                                            <TextBlock Foreground="#FF4B0082"
+                                                       Text="如：b[0] = 0xEB &amp;&amp; b[1] = 0x90 || b[5] = 0x55     为显示所有EB 90开头或第6个字节为0x55的数据。" />
+                                        </VisualBrush.Visual>
+                                    </VisualBrush>
+                                </TextBox.Background>
+                            </TextBox>
+                        </DockPanel>
+                        <DataGrid x:Name="dataGrid_recive" ItemsSource="{Binding list_allData}">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding inOrOut}" Value="IN">
+                                            <Setter Property="Background" Value="#FF00B679" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
+                            <DataGrid.CellStyle>
+                                <Style TargetType="DataGridCell">
+                                    <Style.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter Property="Background" Value="#FF90EE90" />
+                                            <Setter Property="BorderBrush" Value="#FF90EE90" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.CellStyle>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="IN/OUT" Width="55" Binding="{Binding inOrOut, Mode=OneWay}" />
+                                <DataGridTextColumn Header="时间" Width="100" Binding="{Binding buildTime, Mode=OneWay}" />
+                                <DataGridTemplateColumn Header="HEX数据" Width="4*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBox TextWrapping="Wrap" IsReadOnly="True" BorderBrush="#00FFFFFF"
+                                                     Background="#00FFFFFF" VerticalContentAlignment="Center"
+                                                     Text="{Binding hexData, Mode=OneWay}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="ASCII数据" Width="*" Visibility="Collapsed">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBox TextWrapping="Wrap" IsReadOnly="True" BorderBrush="#00FFFFFF"
+                                                     Background="#00FFFFFF" VerticalContentAlignment="Center"
+                                                     Text="{Binding asciiData, Mode=OneWay}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </GroupBox>
+            </Grid>
+        </DockPanel>
+        <UniformGrid x:Name="ext" Grid.Column="1" Rows="2" Columns="1" Margin="10,2,2,2">
+            <GroupBox Header="循环发送区">
+                <DockPanel>
+                    <UniformGrid DockPanel.Dock="Top" Rows="1" Columns="2" Margin="0,5,20,10">
+                        <CheckBox Content="开启循环发送" VerticalAlignment="Center" IsChecked="{Binding enableClcSend}" />
+                        <DockPanel HorizontalAlignment="Right">
+                            <TextBlock Text="周期 " VerticalAlignment="Center" HorizontalAlignment="Right" />
+                            <TextBox Text="{Binding clcInterval}" Width="40" MaxLength="4" />
+                            <TextBlock VerticalAlignment="Center"><Run Text="ms" /></TextBlock>
+                            <Border Width="20" />
+                            <Button Content="添加" Command="{Binding addClcSendCommand}" />
+                        </DockPanel>
+                    </UniformGrid>
+                    <DataGrid x:Name="clcSendDataGrid" ItemsSource="{Binding list_clcSend}">
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell">
+                                <Style.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="#FF90EE90" />
+                                        <Setter Property="BorderBrush" Value="#FF90EE90" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="使能" Width="40">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding enable, Mode=TwoWay}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="内容" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBox TextWrapping="Wrap" Background="#00FFFFFF" VerticalContentAlignment="Center"
+                                                 Text="{Binding content, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="40">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Tag="{Binding}" Margin="2,2,2,2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                Click="delRow">删除</Button>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </GroupBox>
+            <GroupBox Header="条件发送区">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,5,20,10">
+                        <CheckBox Content="开启条件发送" VerticalAlignment="Center" IsChecked="{Binding enableConditionSend}" />
+                        <Button Content="添加" HorizontalAlignment="Right" Command="{Binding addConditionSendCommand}" />
+                    </DockPanel>
+                    <DataGrid ItemsSource="{Binding list_conditionSend}">
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell">
+                                <Style.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="#FF90EE90" />
+                                        <Setter Property="BorderBrush" Value="#FF90EE90" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="使能" Width="40">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding enable, Mode=TwoWay}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="内容" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition />
+                                                <RowDefinition />
+                                            </Grid.RowDefinitions>
+                                            <TextBox IsReadOnly="True" Background="#00FFFFFF" VerticalContentAlignment="Center">如收到：</TextBox>
+                                            <TextBox IsReadOnly="True" Background="#00FFFFFF" VerticalContentAlignment="Center" Grid.Row="1">则发送：</TextBox>
+                                            <TextBox TextWrapping="Wrap" Background="#00FFFFFF" VerticalAlignment="Center" Grid.Column="1"
+                                                     Text="{Binding reciveText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            <TextBox TextWrapping="Wrap" Background="#00FFFFFF" VerticalAlignment="Center" Grid.Column="1" Grid.Row="1"
+                                                     Text="{Binding sendText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="40">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Tag="{Binding}"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center" Click="delRow">删除</Button>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </GroupBox>
+        </UniformGrid>
+    </Grid>
+</Window>
+
+
