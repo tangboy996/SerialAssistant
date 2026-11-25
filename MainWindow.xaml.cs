@@ -59,7 +59,11 @@ namespace SerialAssistant
 
         private void WindowViewBase_Closing(object sender, CancelEventArgs e)
         {
-            if (ViewModel != null) ViewModel.closeAll();
+            if (ViewModel != null)
+            {
+                ViewModel.saveSettings();
+                ViewModel.closeAll();
+            }
         }
 
         private void GroupBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)

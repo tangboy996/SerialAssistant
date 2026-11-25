@@ -24,7 +24,19 @@ MSBuild.exe 串口调试助手.csproj /p:Configuration=Release /p:Platform=x64 ^
 - 循环发送（周期 ms、表内轮询、使能开关）、条件发送（收到指定内容即发送指定内容）、统计计数（双击清零）、复制所有、清空显示、暂停/继续显示。
 - 关闭窗口时结束收发线程并关闭串口。
 
+## 配置持久化
+
+关闭窗口时把 4 项用户配置写入 `user.config`，启动时读回，键名与格式与原程序一致：
+
+- 位置：`%LOCALAPPDATA%\五味子串口调试助手3\<exe文件名>_Url_<exe路径哈希>\<AssemblyVersion>\user.config`
+- 键：`sendText`（发送框内容）、`clcInterval`（循环周期）、`clcSendText`（循环发送表内容，多行用 `|` 拼接）、`conditionSendText`（条件发送表，`如收到|则发送` 依次用 `|` 拼接）
+- 因路径哈希取自 exe 完整路径，换目录或改名会生成一份新配置（与原程序行为一致）。
+- 删除 `%LOCALAPPDATA%\五味子串口调试助手3` 目录即恢复默认。
+
+实现见 `Properties\UserConfig.cs`（自己读写同一格式的 XML，不依赖 `exe.config`，保证仍是单文件 exe）。
+
 ## 说明
 
 - 原程序"放电仪"校验无公开算法，按 CRC16-CCITT 结果取反实现（`CRC16CCITT_NEG`）。
 - 循环发送周期为 0 时按 1 ms 处理，避免线程空转占满 CPU。
+- 条件发送表中的 `如收到`/`则发送` 用 `|` 成对存储；如果内容本身含 `|`，该编码会有歧义（原程序同样如此）。

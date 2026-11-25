@@ -78,6 +78,8 @@ namespace SerialAssistant
 
             _clcInterval = "0";
 
+            loadSettings();
+
             SendCommand = new DelegateCommand(() => sendFromUi(_sendText));
             OpenCommCommand = new DelegateCommand(() =>
             {
@@ -820,6 +822,88 @@ namespace SerialAssistant
                 else sb.Append('.');
             }
             return sb.ToString();
+        }
+
+        // ------------------- 配置持久化 -------------------
+
+        /// <summary>读取 user.config（%LOCALAPPDATA%\五味子串口调试助手3\...\user.config）。</summary>
+        private void loadSettings()
+        {
+            try
+            {
+                Dictionary<string, string> config = Properties.UserConfig.Load();
+
+                string text = Get(config, "sendText");
+                if (text != null) sendText = text;
+
+                string interval = Get(config, "clcInterval");
+                clcInterval = string.IsNullOrEmpty(interval) ? "0" : interval;
+
+                string clc = Get(config, "clcSendText");
+                if (!string.IsNullOrEmpty(clc))
+                {
+                    foreach (string item in clc.Split('|'))
+                    {
+                        clcSendDataClass row = new clcSendDataClass();
+                        row.enable = true;
+                        row.content = item;
+                        list_clcSend.Add(row);
+                    }
+                }
+
+                string condition = Get(config, "conditionSendText");
+                if (!string.IsNullOrEmpty(condition))
+                {
+                    string[] parts = condition.Split('|');
+                    for (int i = 0; i < parts.Length; i += 2)
+                    {
+                        conditionSendDataClass row = new conditionSendDataClass();
+                        row.enable = true;
+                        row.reciveText = parts[i];
+                        row.sendText = (i + 1 < parts.Length) ? parts[i + 1] : "";
+                        list_conditionSend.Add(row);
+                    }
+                }
+            }
+            catch (Exception) { }
+        }
+
+        private static string Get(Dictionary<string, string> config, string key)
+        {
+            return config.ContainsKey(key) ? config[key] : null;
+        }
+
+        /// <summary>写回 user.config，文本用 '|' 拼接（与原程序一致）。</summary>
+        public void saveSettings()
+        {
+            try
+            {
+                Dictionary<string, string> config = new Dictionary<string, string>();
+
+                config["sendText"] = sendText ?? "";
+                config["clcInterval"] = clcInterval ?? "0";
+
+                StringBuilder clc = new StringBuilder();
+                for (int i = 0; i < list_clcSend.Count; i++)
+                {
+                    if (i > 0) clc.Append('|');
+                    clc.Append(list_clcSend[i].content ?? "");
+                }
+                config["clcSendText"] = clc.ToString();
+
+                StringBuilder condition = new StringBuilder();
+                for (int i = 0; i < list_conditionSend.Count; i++)
+                {
+                    if (i > 0) condition.Append('|');
+                    condition.Append(list_conditionSend[i].reciveText ?? "");
+                    condition.Append('|');
+                    condition.Append(list_conditionSend[i].sendText ?? "");
+                }
+                config["conditionSendText"] = condition.ToString();
+
+                Properties.UserConfig.Save(config);
+            }
+            catch (Exception) { }
         }
 
         // ------------------- 其它界面动作 -------------------

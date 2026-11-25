@@ -21,8 +21,8 @@ using System.Windows;
 
 // 若要开始生成可本地化的应用程序，请设置
 // 在项目文件中将 <UICulture> 设为相应的区域性。
-[assembly: AssemblyVersion("3.0.0.0")]
-[assembly: AssemblyFileVersion("3.0.0.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 
 [assembly: ThemeInfo(
     ResourceDictionaryLocation.None,
