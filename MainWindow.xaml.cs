@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -98,6 +99,60 @@ namespace SerialAssistant
         private void reflushCheckText(object sender, SelectionChangedEventArgs e)
         {
             if (ViewModel != null) ViewModel.reflushCheckText();
+        }
+
+        // 发送框自动排版：HEX 模式下只保留十六进制字符、小写转大写、每 2 位插一个空格
+        private bool formattingSendText;
+
+        private void sendTextBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (formattingSendText || ViewModel == null || !ViewModel.isSendHex) return;
+
+            TextBox box = sender as TextBox;
+            if (box == null) return;
+
+            string raw = box.Text ?? "";
+            string normalized = formatHexText(raw);
+            if (normalized == raw) return;
+
+            int caret = box.CaretIndex;
+            int hexBefore = 0;
+            for (int i = 0; i < caret && i < raw.Length; i++)
+            {
+                if (Uri.IsHexDigit(raw[i])) hexBefore++;
+            }
+
+            formattingSendText = true;
+            try
+            {
+                box.Text = normalized;
+                int newCaret = hexBefore + hexBefore / 2;
+                if (newCaret > normalized.Length) newCaret = normalized.Length;
+                box.CaretIndex = newCaret;
+            }
+            finally
+            {
+                formattingSendText = false;
+            }
+        }
+
+        private static string formatHexText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+
+            StringBuilder hex = new StringBuilder(text.Length);
+            foreach (char c in text)
+            {
+                if (Uri.IsHexDigit(c)) hex.Append(char.ToUpperInvariant(c));
+            }
+
+            StringBuilder result = new StringBuilder(hex.Length + hex.Length / 2);
+            for (int i = 0; i < hex.Length; i++)
+            {
+                if (i > 0 && i % 2 == 0) result.Append(' ');
+                result.Append(hex[i]);
+            }
+            return result.ToString();
         }
     }
 }
