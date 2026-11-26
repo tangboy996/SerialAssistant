@@ -672,7 +672,7 @@ namespace SerialAssistant
         private void addClcSend()
         {
             clcSendDataClass item = new clcSendDataClass();
-            item.enable = true;
+            item.enable = false;
             item.content = "";
             list_clcSend.Add(item);
         }
@@ -680,7 +680,7 @@ namespace SerialAssistant
         private void addConditionSend()
         {
             conditionSendDataClass item = new conditionSendDataClass();
-            item.enable = true;
+            item.enable = false;
             item.reciveText = "";
             item.sendText = "";
             list_conditionSend.Add(item);
@@ -1073,26 +1073,38 @@ namespace SerialAssistant
                 string clc = Get(config, "clcSendText");
                 if (!string.IsNullOrEmpty(clc))
                 {
+                    string clcEnable = Get(config, "clcSendEnable");
+                    string[] enables = clcEnable == null ? null : clcEnable.Split('|');
+                    int index = 0;
                     foreach (string item in clc.Split('|'))
                     {
                         clcSendDataClass row = new clcSendDataClass();
-                        row.enable = true;
+                        // 旧配置没有 clcSendEnable 时：有内容的行保持勾选，空行不再默认勾选
+                        row.enable = enables == null ? !string.IsNullOrEmpty(item) : (index < enables.Length && enables[index] == "1");
                         row.content = item;
                         list_clcSend.Add(row);
+                        index++;
                     }
                 }
 
                 string condition = Get(config, "conditionSendText");
                 if (!string.IsNullOrEmpty(condition))
                 {
+                    string conditionEnable = Get(config, "conditionSendEnable");
+                    string[] enables = conditionEnable == null ? null : conditionEnable.Split('|');
                     string[] parts = condition.Split('|');
+                    int rowIndex = 0;
                     for (int i = 0; i < parts.Length; i += 2)
                     {
                         conditionSendDataClass row = new conditionSendDataClass();
-                        row.enable = true;
+                        string sendText = (i + 1 < parts.Length) ? parts[i + 1] : "";
+                        // 旧配置没有 conditionSendEnable 时：有内容的行保持勾选，空行不再默认勾选
+                        bool hasContent = !string.IsNullOrEmpty(parts[i]) || !string.IsNullOrEmpty(sendText);
+                        row.enable = enables == null ? hasContent : (rowIndex < enables.Length && enables[rowIndex] == "1");
                         row.reciveText = parts[i];
-                        row.sendText = (i + 1 < parts.Length) ? parts[i + 1] : "";
+                        row.sendText = sendText;
                         list_conditionSend.Add(row);
+                        rowIndex++;
                     }
                 }
             }
@@ -1115,22 +1127,30 @@ namespace SerialAssistant
                 config["clcInterval"] = clcInterval ?? "0";
 
                 StringBuilder clc = new StringBuilder();
+                StringBuilder clcEnable = new StringBuilder();
                 for (int i = 0; i < list_clcSend.Count; i++)
                 {
                     if (i > 0) clc.Append('|');
                     clc.Append(list_clcSend[i].content ?? "");
+                    if (i > 0) clcEnable.Append('|');
+                    clcEnable.Append(list_clcSend[i].enable ? "1" : "0");
                 }
                 config["clcSendText"] = clc.ToString();
+                config["clcSendEnable"] = clcEnable.ToString();
 
                 StringBuilder condition = new StringBuilder();
+                StringBuilder conditionEnable = new StringBuilder();
                 for (int i = 0; i < list_conditionSend.Count; i++)
                 {
                     if (i > 0) condition.Append('|');
                     condition.Append(list_conditionSend[i].reciveText ?? "");
                     condition.Append('|');
                     condition.Append(list_conditionSend[i].sendText ?? "");
+                    if (i > 0) conditionEnable.Append('|');
+                    conditionEnable.Append(list_conditionSend[i].enable ? "1" : "0");
                 }
                 config["conditionSendText"] = condition.ToString();
+                config["conditionSendEnable"] = conditionEnable.ToString();
 
                 Properties.UserConfig.Save(config);
             }
