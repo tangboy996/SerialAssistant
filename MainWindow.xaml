@@ -223,6 +223,7 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBox TextWrapping="Wrap" Background="#00FFFFFF" VerticalContentAlignment="Center"
+                                                 TextChanged="HexText_TextChanged"
                                                  Text="{Binding content, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -279,8 +280,10 @@
                                             <TextBox IsReadOnly="True" Background="#00FFFFFF" VerticalContentAlignment="Center">如收到：</TextBox>
                                             <TextBox IsReadOnly="True" Background="#00FFFFFF" VerticalContentAlignment="Center" Grid.Row="1">则发送：</TextBox>
                                             <TextBox TextWrapping="Wrap" Background="#00FFFFFF" VerticalAlignment="Center" Grid.Column="1"
+                                                     TextChanged="HexText_TextChanged"
                                                      Text="{Binding reciveText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                             <TextBox TextWrapping="Wrap" Background="#00FFFFFF" VerticalAlignment="Center" Grid.Column="1" Grid.Row="1"
+                                                     TextChanged="HexText_TextChanged"
                                                      Text="{Binding sendText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                         </Grid>
                                     </DataTemplate>

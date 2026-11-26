@@ -101,15 +101,22 @@ namespace SerialAssistant
             if (ViewModel != null) ViewModel.reflushCheckText();
         }
 
-        // 发送框自动排版：HEX 模式下只保留十六进制字符、小写转大写、每 2 位插一个空格
-        private bool formattingSendText;
+        // 发送框 / 循环发送区 / 条件发送区的输入框统一自动排版：HEX 模式下只保留十六进制字符、小写转大写、每 2 位插一个空格
+        private bool formattingHexText;
 
         private void sendTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (formattingSendText || ViewModel == null || !ViewModel.isSendHex) return;
+            tryFormatHexBox(sender as TextBox);
+        }
 
-            TextBox box = sender as TextBox;
-            if (box == null) return;
+        private void HexText_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            tryFormatHexBox(sender as TextBox);
+        }
+
+        private void tryFormatHexBox(TextBox box)
+        {
+            if (formattingHexText || box == null || ViewModel == null || !ViewModel.isSendHex) return;
 
             string raw = box.Text ?? "";
             string normalized = formatHexText(raw);
@@ -122,7 +129,7 @@ namespace SerialAssistant
                 if (Uri.IsHexDigit(raw[i])) hexBefore++;
             }
 
-            formattingSendText = true;
+            formattingHexText = true;
             try
             {
                 box.Text = normalized;
@@ -132,7 +139,7 @@ namespace SerialAssistant
             }
             finally
             {
-                formattingSendText = false;
+                formattingHexText = false;
             }
         }
 
