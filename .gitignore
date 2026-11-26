@@ -3,6 +3,9 @@ bin/
 obj/
 *.pdb
 
+# build.bat 自动下载的 .NET Framework 引用程序集缓存
+tools/
+
 # Visual Studio
 .vs/
 *.user

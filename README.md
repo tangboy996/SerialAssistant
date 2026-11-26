@@ -7,7 +7,17 @@
 ## 打开与编译
 
 - 用 Visual Studio 2022 打开 `SerialAssistant.sln`（配置为 `Release|x64` / `Debug|x64`），直接生成即可。
-- 命令行编译（需要 .NET Framework 4.8 引用程序集；若本机缺 "targeting pack"，加 `TargetFrameworkRootPath` 指向引用程序集目录）：
+- 一键编译脚本 `build.bat`（自动找 MSBuild；本机缺 .NET Framework 4.8 targeting pack 时会先把引用程序集下载到 `tools\`，该目录已在 `.gitignore` 里）：
+
+```
+build.bat                    # Release|x64（命令行调用结束即退出）
+build.bat Debug              # Debug|x64
+build.bat Release rebuild    # 先清理再全量重编
+```
+
+- 双击运行时脚本会在结束处停住（提示“Press any key to close this window”），方便看编译结果和报错；从命令行/脚本调用则直接退出。需要双击也不停时加 `nopause` 参数，例如 `build.bat Release nopause`。
+
+- 手动命令行编译（需要 .NET Framework 4.8 引用程序集；若本机缺 "targeting pack"，加 `TargetFrameworkRootPath` 指向引用程序集目录）：
 
 ```
 MSBuild.exe SerialAssistant.csproj /p:Configuration=Release /p:Platform=x64 ^
