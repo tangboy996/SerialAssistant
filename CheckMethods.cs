@@ -41,7 +41,8 @@ namespace SerialAssistant
         {
             int sum = 0;
             foreach (byte b in data) sum += b;
-            return new byte[] { (byte)(sum >> 8), (byte)sum };
+            // 与原程序一致：低字节在前
+            return new byte[] { (byte)sum, (byte)(sum >> 8) };
         }
     }
 
@@ -56,7 +57,8 @@ namespace SerialAssistant
         {
             int sum = 0;
             foreach (byte b in data) sum += b;
-            return new byte[] { (byte)(sum >> 24), (byte)(sum >> 16), (byte)(sum >> 8), (byte)sum };
+            // 与原程序一致：低字节在前
+            return new byte[] { (byte)sum, (byte)(sum >> 8), (byte)(sum >> 16), (byte)(sum >> 24) };
         }
     }
 
@@ -87,6 +89,7 @@ namespace SerialAssistant
         {
             int crc = Crc16Ccitt(data);
             crc = (~crc) & 0xFFFF;
+            // 与原程序一致：放电仪的校验码高字节在前
             return new byte[] { (byte)(crc >> 8), (byte)crc };
         }
 
@@ -116,7 +119,8 @@ namespace SerialAssistant
         public override byte[] GetCheckBytes(byte[] data)
         {
             int crc = CRC16CCITT_NEG.Crc16Ccitt(data);
-            return new byte[] { (byte)(crc >> 8), (byte)crc };
+            // 与原程序一致：低字节在前
+            return new byte[] { (byte)crc, (byte)(crc >> 8) };
         }
     }
 
@@ -158,7 +162,8 @@ namespace SerialAssistant
                 crc ^= b;
                 for (int i = 0; i < 8; i++)
                 {
-                    if ((crc & 0x80) != 0) crc = (byte)((crc << 1) ^ 0x07);
+                    // 与原程序一致：多项式 0x31（MSB 先行），初值 0x00
+                    if ((crc & 0x80) != 0) crc = (byte)((crc << 1) ^ 0x31);
                     else crc = (byte)(crc << 1);
                 }
             }

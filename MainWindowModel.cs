@@ -762,9 +762,24 @@ namespace SerialAssistant
             if (body != null && body.Length > 0 && checkMethod != null)
             {
                 byte[] check = checkMethod.GetCheckBytes(body);
-                text = toHexString(check);
+                text = formatCheckText(check);
             }
             sendCheckText = text;
+        }
+
+        /// <summary>校验码显示格式（与原程序一致）：多字节按低字节在前、每字节后跟一个空格；单字节不加空格。</summary>
+        private static string formatCheckText(byte[] check)
+        {
+            if (check == null || check.Length == 0) return "";
+            if (check.Length == 1) return check[0].ToString("X2");
+
+            StringBuilder sb = new StringBuilder(check.Length * 3);
+            foreach (byte b in check)
+            {
+                sb.Append(b.ToString("X2"));
+                sb.Append(' ');
+            }
+            return sb.ToString();
         }
 
         // ------------------- 过滤表达式 -------------------
