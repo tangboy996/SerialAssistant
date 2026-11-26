@@ -11,6 +11,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace SerialAssistant
@@ -463,31 +464,35 @@ namespace SerialAssistant
             foreach (conditionSendDataClass item in list_conditionSend.ToArray())
             {
                 if (!item.enable) continue;
-                if (string.IsNullOrEmpty(item.reciveText)) continue;
+                if (string.IsNullOrEmpty(item.reciveText) || string.IsNullOrEmpty(item.sendText)) continue;
 
-                byte[] recive = parseTextToBytes(item.reciveText);
-                if (recive == null || recive.Length == 0) continue;
-
-                if (indexOf(data, recive) >= 0)
-                {
-                    send(item.sendText);
-                }
+                // 与原程序一致：整帧完全相等才算匹配，ASCII 优先，其次按 HEX 比较
+                int mode = getConditionMatchMode(item.reciveText, data);
+                if (mode == 1) trySend(item.sendText, false, false, false);
+                else if (mode == 2) trySend(item.sendText, false, true, false);
             }
         }
 
-        private static int indexOf(byte[] source, byte[] target)
+        /// <summary>条件发送匹配方式：0=不匹配，1=ASCII 整帧相等，2=HEX 整帧相等。</summary>
+        public static int getConditionMatchMode(string reciveText, byte[] data)
         {
-            if (target.Length == 0 || source.Length < target.Length) return -1;
-            for (int i = 0; i <= source.Length - target.Length; i++)
-            {
-                bool match = true;
-                for (int j = 0; j < target.Length; j++)
-                {
-                    if (source[i + j] != target[j]) { match = false; break; }
-                }
-                if (match) return i;
-            }
-            return -1;
+            if (string.IsNullOrEmpty(reciveText) || data == null) return 0;
+
+            string ascii = Encoding.GetEncoding("gb2312").GetString(data);
+            if (reciveText.Trim() == ascii.Trim()) return 1;
+
+            string targetHex = reciveText.ToLower().Trim().Replace(" ", "");
+            string dataHex = bytesToHexNoSpace(data);
+            if (targetHex == dataHex) return 2;
+            return 0;
+        }
+
+        private static string bytesToHexNoSpace(byte[] data)
+        {
+            if (data == null || data.Length == 0) return "";
+            StringBuilder sb = new StringBuilder(data.Length * 2);
+            for (int i = 0; i < data.Length; i++) sb.Append(data[i].ToString("X2"));
+            return sb.ToString().ToLowerInvariant();
         }
 
         public void addRow(OneSerialDataClass row)
@@ -608,6 +613,16 @@ namespace SerialAssistant
 
         private bool trySend(string text, bool showMessage)
         {
+            return trySend(text, showMessage, isSendHex, true);
+        }
+
+        private bool trySend(string text, bool showMessage, bool hexMode)
+        {
+            return trySend(text, showMessage, hexMode, true);
+        }
+
+        private bool trySend(string text, bool showMessage, bool hexMode, bool appendCheck)
+        {
             if (!commIsOpen || serialPort == null)
             {
                 lastSendError = "串口未打开";
@@ -616,7 +631,7 @@ namespace SerialAssistant
             }
             if (string.IsNullOrEmpty(text)) return true;
 
-            byte[] body = parseTextToBytes(text);
+            byte[] body = parseTextToBytes(text, hexMode);
             if (body == null)
             {
                 lastSendError = "HEX 数据格式不正确（" + text + "）";
@@ -626,7 +641,7 @@ namespace SerialAssistant
             // 与原程序一致：纯空格 / 空内容不发送、不记行
             if (body.Length == 0) return true;
 
-            byte[] check = checkMethod.GetCheckBytes(body);
+            byte[] check = appendCheck ? checkMethod.GetCheckBytes(body) : new byte[0];
             byte[] all = new byte[body.Length + check.Length];
             Array.Copy(body, 0, all, 0, body.Length);
             Array.Copy(check, 0, all, body.Length, check.Length);
@@ -681,9 +696,9 @@ namespace SerialAssistant
                 {
                     if (enableClcSend && commIsOpen)
                     {
-                        int interval = 0;
-                        int.TryParse(clcInterval, out interval);
-                        if (interval <= 0) interval = 1;
+                        int interval = normalizeClcInterval(clcInterval);
+                        // 与原程序一致：循环周期下限 20ms，低于下限时回写为 20
+                        if (interval == 20 && clcInterval != "20") setClcIntervalText("20");
 
                         if ((DateTime.Now - lastTimeClcSend).TotalMilliseconds >= interval)
                         {
@@ -691,11 +706,14 @@ namespace SerialAssistant
                             clcSendDataClass item = getOneClcSendData();
                             if (item != null)
                             {
+                                // 与原程序一致：当前发送行整行高亮 YellowGreen，其余行恢复白色
+                                highlightClcRow(item);
+
                                 // 循环行同样处理：末尾落单一位时自动补 0，并回写表格里的内容
                                 string text = item.content;
                                 string complete = padHexTail(text);
                                 if (complete != text) updateClcRowContent(item, complete);
-                                if (!trySend(complete, false)) notifyClcError();
+                                if (!trySend(complete, false, isSendHex, false)) notifyClcError();
                             }
                         }
                     }
@@ -714,6 +732,43 @@ namespace SerialAssistant
             dispatcher.BeginInvoke(new Action(() =>
             {
                 item.content = text;
+            }), DispatcherPriority.Background);
+        }
+
+        /// <summary>周期低于下限时把 20 回写到周期输入框（封送到 UI 线程）。</summary>
+        private void setClcIntervalText(string text)
+        {
+            if (clcInterval == text) return;
+            Dispatcher dispatcher = mainWindow != null ? mainWindow.Dispatcher : Dispatcher.CurrentDispatcher;
+            dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (clcInterval != text) clcInterval = text;
+            }), DispatcherPriority.Background);
+        }
+
+        /// <summary>解析循环周期，小于 20ms（或非法）时取下限 20ms。</summary>
+        public static int normalizeClcInterval(string text)
+        {
+            int interval;
+            if (!int.TryParse(text, out interval) || interval < 20) return 20;
+            return interval;
+        }
+
+        /// <summary>把当前循环发送行高亮成 YellowGreen，其余行恢复白色（与源码行为一致）。</summary>
+        private void highlightClcRow(clcSendDataClass active)
+        {
+            if (mainWindow == null) return;
+            mainWindow.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                DataGrid grid = mainWindow.clcSendDataGrid;
+                if (grid == null) return;
+
+                for (int i = 0; i < grid.Items.Count; i++)
+                {
+                    DataGridRow row = grid.ItemContainerGenerator.ContainerFromIndex(i) as DataGridRow;
+                    if (row == null) continue;
+                    row.Background = object.ReferenceEquals(grid.Items[i], active) ? Brushes.YellowGreen : Brushes.White;
+                }
             }), DispatcherPriority.Background);
         }
 
@@ -942,9 +997,15 @@ namespace SerialAssistant
         /// <summary>把输入框文本转成字节数组：HEX 模式按十六进制，ASCII 模式按 GB2312。</summary>
         public byte[] parseTextToBytes(string text)
         {
+            return parseTextToBytes(text, isSendHex);
+        }
+
+        /// <summary>按指定的发送模式解析文本，条件发送会按匹配类型独立指定 ASCII/HEX。</summary>
+        public byte[] parseTextToBytes(string text, bool hexMode)
+        {
             if (string.IsNullOrEmpty(text)) return new byte[0];
 
-            if (isSendHex)
+            if (hexMode)
             {
                 if (text.Trim().Length == 0) return new byte[0];
 
