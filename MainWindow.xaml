@@ -206,16 +206,20 @@
             <GroupBox Header="循环发送区">
                 <DockPanel>
                     <UniformGrid DockPanel.Dock="Top" Rows="1" Columns="2" Margin="0,5,20,10">
-                        <CheckBox Content="开启循环发送" VerticalAlignment="Center" IsChecked="{Binding enableClcSend}" />
-                        <DockPanel HorizontalAlignment="Right">
+                        <CheckBox x:Name="chk_enableClcSend" Content="开启循环发送" VerticalAlignment="Center"
+                                  IsChecked="{Binding enableClcSend, Mode=OneWay}"
+                                  Checked="enableClcSend_CheckedChanged" Unchecked="enableClcSend_CheckedChanged" />
+                        <DockPanel HorizontalAlignment="Right"
+                                   IsEnabled="{Binding enableClcSend, Converter={StaticResource InvertConverter}}">
                             <TextBlock Text="周期 " VerticalAlignment="Center" HorizontalAlignment="Right" />
-                            <TextBox Text="{Binding clcInterval}" Width="40" MaxLength="4" />
+                            <TextBox x:Name="clcIntervalBox" Text="{Binding clcInterval}" Width="40" MaxLength="4" />
                             <TextBlock VerticalAlignment="Center"><Run Text="ms" /></TextBlock>
                             <Border Width="20" />
-                            <Button Content="添加" Command="{Binding addClcSendCommand}" />
+                            <Button x:Name="btn_addClc" Content="添加" Command="{Binding addClcSendCommand}" />
                         </DockPanel>
                     </UniformGrid>
-                    <DataGrid x:Name="clcSendDataGrid" ItemsSource="{Binding list_clcSend}">
+                    <DataGrid x:Name="clcSendDataGrid" ItemsSource="{Binding list_clcSend}"
+                              IsEnabled="{Binding enableClcSend, Converter={StaticResource InvertConverter}}">
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell">
                                 <Style.Triggers>
@@ -260,10 +264,14 @@
             <GroupBox Header="条件发送区">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,5,20,10">
-                        <CheckBox Content="开启条件发送" VerticalAlignment="Center" IsChecked="{Binding enableConditionSend}" />
-                        <Button Content="添加" HorizontalAlignment="Right" Command="{Binding addConditionSendCommand}" />
+                        <CheckBox x:Name="chk_enableConditionSend" Content="开启条件发送" VerticalAlignment="Center"
+                                  IsChecked="{Binding enableConditionSend, Mode=OneWay}"
+                                  Checked="enableConditionSend_CheckedChanged" Unchecked="enableConditionSend_CheckedChanged" />
+                        <Button x:Name="btn_addCondition" Content="添加" HorizontalAlignment="Right" Command="{Binding addConditionSendCommand}"
+                                IsEnabled="{Binding enableConditionSend, Converter={StaticResource InvertConverter}}" />
                     </DockPanel>
-                    <DataGrid x:Name="conditionSendDataGrid" ItemsSource="{Binding list_conditionSend}">
+                    <DataGrid x:Name="conditionSendDataGrid" ItemsSource="{Binding list_conditionSend}"
+                              IsEnabled="{Binding enableConditionSend, Converter={StaticResource InvertConverter}}">
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell">
                                 <Style.Triggers>

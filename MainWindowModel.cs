@@ -227,13 +227,15 @@ namespace SerialAssistant
             set { SetField(ref _sendCheckText, value); }
         }
 
-        private bool _enableClcSend = false;
+        private volatile bool _enableClcSend = false;
         public bool enableClcSend
         {
             get { return _enableClcSend; }
             set
             {
-                if (!SetField(ref _enableClcSend, value)) return;
+                if (_enableClcSend == value) return;
+                _enableClcSend = value;
+                OnPropertyChanged("enableClcSend");
                 if (!value)
                 {
                     clcErrorNotified = false;
@@ -267,11 +269,16 @@ namespace SerialAssistant
             set { SetField(ref _clcInterval, value); }
         }
 
-        private bool _enableConditionSend = false;
+        private volatile bool _enableConditionSend = false;
         public bool enableConditionSend
         {
             get { return _enableConditionSend; }
-            set { SetField(ref _enableConditionSend, value); }
+            set
+            {
+                if (_enableConditionSend == value) return;
+                _enableConditionSend = value;
+                OnPropertyChanged("enableConditionSend");
+            }
         }
 
         private bool _enableReciveFilter = false;
@@ -706,6 +713,8 @@ namespace SerialAssistant
                             clcSendDataClass item = getOneClcSendData();
                             if (item != null)
                             {
+                                // 取到行到真正发送之间用户可能已取消勾选，再确认一次
+                                if (!enableClcSend) continue;
                                 // 与原程序一致：当前发送行整行高亮 YellowGreen，其余行恢复白色
                                 highlightClcRow(item);
 

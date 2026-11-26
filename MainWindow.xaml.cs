@@ -111,6 +111,19 @@ namespace SerialAssistant
             btn_stopRecive.Content = ViewModel.isPauseDisplay ? "继续显示" : "暂停显示";
         }
 
+        // 循环/条件发送的开启勾选框：单向显示绑定，勾选变化直接写回模型，同时驱动下方控件禁用
+        private void enableClcSend_CheckedChanged(object sender, RoutedEventArgs e)
+        {
+            if (ViewModel == null) return;
+            ViewModel.enableClcSend = chk_enableClcSend.IsChecked == true;
+        }
+
+        private void enableConditionSend_CheckedChanged(object sender, RoutedEventArgs e)
+        {
+            if (ViewModel == null) return;
+            ViewModel.enableConditionSend = chk_enableConditionSend.IsChecked == true;
+        }
+
         private void reflushCheckText(object sender, SelectionChangedEventArgs e)
         {
             if (ViewModel != null) ViewModel.reflushCheckText();
