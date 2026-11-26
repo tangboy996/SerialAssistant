@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO.Ports;
 using System.Linq;
@@ -8,6 +9,7 @@ using System.Text;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
 
@@ -75,6 +77,10 @@ namespace SerialAssistant
             list_allData = new ObservableCollection<OneSerialDataClass>();
             list_clcSend = new ObservableCollection<clcSendDataClass>();
             list_conditionSend = new ObservableCollection<conditionSendDataClass>();
+
+            // 接收过滤只作用于显示：数据照常入表，过滤开启时视图只保留匹配行（与原程序一致）
+            dataView = CollectionViewSource.GetDefaultView(list_allData);
+            dataView.Filter = new Predicate<object>(dataViewFilter);
 
             _clcInterval = "0";
 
@@ -440,14 +446,8 @@ namespace SerialAssistant
             // 条件发送
             if (enableConditionSend) checkConditionSend(data);
 
-            // 接收过滤
-            bool display = true;
-            if (enableReciveFilter)
-            {
-                display = isSatisfaction(data);
-            }
-
-            if (!display || isPauseDisplay) return;
+            // 接收过滤只影响显示（由视图过滤器处理），数据仍照常入表
+            if (isPauseDisplay) return;
 
             OneSerialDataClass row = new OneSerialDataClass();
             row.inOrOut = "IN";
@@ -500,8 +500,51 @@ namespace SerialAssistant
             }), DispatcherPriority.Background);
         }
 
+        private ICollectionView dataView;
+
+        /// <summary>视图过滤：过滤关闭返回全部；过滤开启时按表达式只显示匹配行（原有行重新判定）。</summary>
+        private bool dataViewFilter(object item)
+        {
+            if (!enableReciveFilter) return true;
+            if (string.IsNullOrEmpty(filterText)) return true;
+
+            OneSerialDataClass row = item as OneSerialDataClass;
+            if (row == null) return true;
+
+            byte[] data = hexDataToBytes(row.hexData);
+            if (data == null) return true;
+            return isSatisfaction(data);
+        }
+
+        /// <summary>把表格里的 "EB 90 55" 十六进制文本转回字节数组（与发送模式无关）。</summary>
+        private static byte[] hexDataToBytes(string hex)
+        {
+            if (string.IsNullOrEmpty(hex)) return new byte[0];
+
+            StringBuilder sb = new StringBuilder(hex.Length);
+            foreach (char c in hex)
+            {
+                if (Uri.IsHexDigit(c)) sb.Append(c);
+            }
+            if (sb.Length == 0) return new byte[0];
+            if (sb.Length % 2 != 0) sb.Append('0');
+
+            byte[] result = new byte[sb.Length / 2];
+            for (int i = 0; i < result.Length; i++)
+            {
+                result[i] = (byte)int.Parse(sb.ToString(i * 2, 2), NumberStyles.HexNumber);
+            }
+            return result;
+        }
+
         public void reflushDataView()
         {
+            try
+            {
+                if (dataView != null) dataView.Refresh();
+            }
+            catch (Exception) { }
+
             if (mainWindow == null) return;
             if (!isAutoScroll) return;
             if (list_allData.Count == 0) return;

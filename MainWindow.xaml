@@ -130,17 +130,30 @@
                 <GroupBox Header="数据区" Margin="2,2,2,2">
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top" Margin="0,5,15,10">
-                            <CheckBox Content="启用接收过滤    " VerticalAlignment="Center" IsChecked="{Binding enableReciveFilter}" />
-                            <TextBox Foreground="#FF4B0082" Text="{Binding filterText, UpdateSourceTrigger=PropertyChanged}">
-                                <TextBox.Background>
-                                    <VisualBrush Stretch="None" TileMode="None" AlignmentX="Left" Opacity="0.3">
-                                        <VisualBrush.Visual>
-                                            <TextBlock Foreground="#FF4B0082"
-                                                       Text="如：b[0] = 0xEB &amp;&amp; b[1] = 0x90 || b[5] = 0x55     为显示所有EB 90开头或第6个字节为0x55的数据。" />
-                                        </VisualBrush.Visual>
-                                    </VisualBrush>
-                                </TextBox.Background>
-                            </TextBox>
+                            <CheckBox Content="启用接收过滤    " VerticalAlignment="Center"
+                                      IsChecked="{Binding enableReciveFilter, Mode=OneWay}"
+                                      Checked="reciveFilterChanged" Unchecked="reciveFilterChanged" />
+                            <Grid ClipToBounds="True">
+                                <TextBox Foreground="#FF4B0082" Text="{Binding filterText, UpdateSourceTrigger=PropertyChanged}"
+                                         TextChanged="filterTextChanged" />
+                                <TextBlock Foreground="#FF4B0082" Opacity="0.3" IsHitTestVisible="False"
+                                           VerticalAlignment="Center" Margin="2,0,0,0"
+                                           Text="如：b[0] = 0xEB &amp;&amp; b[1] = 0x90 || b[5] = 0x55     为显示所有EB 90开头或第6个字节为0x55的数据。">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding filterText}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding filterText}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
                         </DockPanel>
                         <DataGrid x:Name="dataGrid_recive" ItemsSource="{Binding list_allData}">
                             <DataGrid.RowStyle>

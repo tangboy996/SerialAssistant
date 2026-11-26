@@ -29,6 +29,21 @@ namespace SerialAssistant
             if (ViewModel != null) ViewModel.refreshCommPortArr();
         }
 
+        /// <summary>启用接收过滤勾选框：写回模型并立即重算表格视图（原程序也是勾选后马上过滤已有数据）。</summary>
+        private void reciveFilterChanged(object sender, RoutedEventArgs e)
+        {
+            CheckBox box = sender as CheckBox;
+            if (box == null || ViewModel == null) return;
+            ViewModel.enableReciveFilter = box.IsChecked == true;
+            ViewModel.reflushDataView();
+        }
+
+        /// <summary>过滤表达式变化时重算视图。</summary>
+        private void filterTextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (ViewModel != null) ViewModel.reflushDataView();
+        }
+
         private void display_dataGridCol(object sender, RoutedEventArgs e)
         {
             if (ViewModel == null || dataGrid_recive == null) return;
