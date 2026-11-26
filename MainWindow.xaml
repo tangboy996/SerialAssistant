@@ -208,6 +208,7 @@
                     <UniformGrid DockPanel.Dock="Top" Rows="1" Columns="2" Margin="0,5,20,10">
                         <CheckBox x:Name="chk_enableClcSend" Content="开启循环发送" VerticalAlignment="Center"
                                   IsChecked="{Binding enableClcSend, Mode=OneWay}"
+                                  Click="enableClcSend_Click"
                                   Checked="enableClcSend_CheckedChanged" Unchecked="enableClcSend_CheckedChanged" />
                         <DockPanel HorizontalAlignment="Right"
                                    IsEnabled="{Binding enableClcSend, Converter={StaticResource InvertConverter}}">

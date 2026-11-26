@@ -35,13 +35,13 @@ namespace SerialAssistant
             CheckBox box = sender as CheckBox;
             if (box == null || ViewModel == null) return;
             ViewModel.enableReciveFilter = box.IsChecked == true;
-            ViewModel.reflushDataView();
+            ViewModel.reflushDataView(true);
         }
 
         /// <summary>过滤表达式变化时重算视图。</summary>
         private void filterTextChanged(object sender, TextChangedEventArgs e)
         {
-            if (ViewModel != null) ViewModel.reflushDataView();
+            if (ViewModel != null) ViewModel.reflushDataView(true);
         }
 
         private void display_dataGridCol(object sender, RoutedEventArgs e)
@@ -113,6 +113,13 @@ namespace SerialAssistant
 
         // 循环/条件发送的开启勾选框：单向显示绑定，勾选变化直接写回模型，同时驱动下方控件禁用
         private void enableClcSend_CheckedChanged(object sender, RoutedEventArgs e)
+        {
+            if (ViewModel == null) return;
+            ViewModel.enableClcSend = chk_enableClcSend.IsChecked == true;
+        }
+
+        // Click 在 Checked/Unchecked 之后触发，兜底再写回一次，确保任何切换方式下状态都同步到模型
+        private void enableClcSend_Click(object sender, RoutedEventArgs e)
         {
             if (ViewModel == null) return;
             ViewModel.enableClcSend = chk_enableClcSend.IsChecked == true;

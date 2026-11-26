@@ -239,6 +239,8 @@ namespace SerialAssistant
                 if (!value)
                 {
                     clcErrorNotified = false;
+                    // 停止后立即清除当前行的 YellowGreen 高亮，避免看起来还在循环
+                    highlightClcRow(null);
                     return;
                 }
 
@@ -503,11 +505,12 @@ namespace SerialAssistant
         public void addRow(OneSerialDataClass row)
         {
             Dispatcher dispatcher = mainWindow != null ? mainWindow.Dispatcher : Dispatcher.CurrentDispatcher;
+            // 与源码一致用 Normal：Background 会让取消勾选前排队的数据行在停止后慢慢渗出，看起来像还在发送
             dispatcher.BeginInvoke(new Action(() =>
             {
                 list_allData.Add(row);
                 reflushDataView();
-            }), DispatcherPriority.Background);
+            }), DispatcherPriority.Normal);
         }
 
         private ICollectionView dataView;
@@ -547,13 +550,21 @@ namespace SerialAssistant
             return result;
         }
 
-        public void reflushDataView()
+        /// <summary>
+        /// 刷新数据区显示。refreshFilter 仅在过滤条件变化时传 true（重估全部旧行，开销大）；
+        /// 普通加行不传——ObservableCollection 加行时视图会自动对新行套用过滤器，逐行 Refresh 会以
+        /// Normal 优先级淹没 UI 线程，导致循环发送时界面卡死。
+        /// </summary>
+        public void reflushDataView(bool refreshFilter = false)
         {
-            try
+            if (refreshFilter)
             {
-                if (dataView != null) dataView.Refresh();
+                try
+                {
+                    if (dataView != null) dataView.Refresh();
+                }
+                catch (Exception) { }
             }
-            catch (Exception) { }
 
             if (mainWindow == null) return;
             // 与源码一致：暂停显示只跳过自动滚动，数据行仍然照常加入和刷新
@@ -777,7 +788,7 @@ namespace SerialAssistant
                     if (row == null) continue;
                     row.Background = object.ReferenceEquals(grid.Items[i], active) ? Brushes.YellowGreen : Brushes.White;
                 }
-            }), DispatcherPriority.Background);
+            }), DispatcherPriority.Normal);
         }
 
         /// <summary>循环发送失败时提示一次（每次开启循环发送只提示一次，避免反复弹框）。</summary>
