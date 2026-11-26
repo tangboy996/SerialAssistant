@@ -454,9 +454,7 @@ namespace SerialAssistant
             // 条件发送
             if (enableConditionSend) checkConditionSend(data);
 
-            // 接收过滤只影响显示（由视图过滤器处理），数据仍照常入表
-            if (isPauseDisplay) return;
-
+            // 与源码一致：暂停显示不丢数据，接收行照常入表，只由 reflushDataView 跳过自动滚动
             OneSerialDataClass row = new OneSerialDataClass();
             row.inOrOut = "IN";
             row.buildTime = DateTime.Now.ToString("HH:mm:ss.fff");
@@ -558,7 +556,8 @@ namespace SerialAssistant
             catch (Exception) { }
 
             if (mainWindow == null) return;
-            if (!isAutoScroll) return;
+            // 与源码一致：暂停显示只跳过自动滚动，数据行仍然照常加入和刷新
+            if (isPauseDisplay) return;
             if (list_allData.Count == 0) return;
             try
             {
