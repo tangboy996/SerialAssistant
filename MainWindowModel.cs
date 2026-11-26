@@ -233,14 +233,14 @@ namespace SerialAssistant
                     return;
                 }
 
-                if (!commIsOpen)
-                {
-                    MessageBox.Show("请先打开串口（“串口配置”里的开关按钮），循环发送才会开始。", "提示");
-                }
-                else if (!hasClcContent() && string.IsNullOrEmpty(sendText))
-                {
-                    MessageBox.Show("循环发送表里没有可发送的内容：请点“添加”后填写内容，并勾选该行的“使能”。", "提示");
-                }
+                // if (!commIsOpen)
+                // {
+                //     MessageBox.Show("请先打开串口（“串口配置”里的开关按钮），循环发送才会开始。", "提示");
+                // }
+                // else if (!hasClcContent() && string.IsNullOrEmpty(sendText))
+                // {
+                //     MessageBox.Show("循环发送表里没有可发送的内容：请点“添加”后填写内容，并勾选该行的“使能”。", "提示");
+                // }
             }
         }
 

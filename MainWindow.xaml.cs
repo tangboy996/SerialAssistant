@@ -114,6 +114,23 @@ namespace SerialAssistant
             tryFormatHexBox(sender as TextBox);
         }
 
+        /// <summary>循环发送区/条件发送区的“使能”勾选框：勾选状态直接写回行模型，循环/条件发送只取使能的行。</summary>
+        private void rowEnableChanged(object sender, RoutedEventArgs e)
+        {
+            CheckBox box = sender as CheckBox;
+            if (box == null) return;
+
+            clcSendDataClass clcRow = box.DataContext as clcSendDataClass;
+            if (clcRow != null)
+            {
+                clcRow.enable = box.IsChecked == true;
+                return;
+            }
+
+            conditionSendDataClass conditionRow = box.DataContext as conditionSendDataClass;
+            if (conditionRow != null) conditionRow.enable = box.IsChecked == true;
+        }
+
         private void tryFormatHexBox(TextBox box)
         {
             if (formattingHexText || box == null || ViewModel == null || !ViewModel.isSendHex) return;

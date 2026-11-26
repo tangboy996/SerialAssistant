@@ -217,7 +217,8 @@
                             <DataGridTemplateColumn Header="使能" Width="40">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <CheckBox IsChecked="{Binding enable, Mode=TwoWay}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <CheckBox IsChecked="{Binding enable, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Checked="rowEnableChanged" Unchecked="rowEnableChanged" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -249,7 +250,7 @@
                         <CheckBox Content="开启条件发送" VerticalAlignment="Center" IsChecked="{Binding enableConditionSend}" />
                         <Button Content="添加" HorizontalAlignment="Right" Command="{Binding addConditionSendCommand}" />
                     </DockPanel>
-                    <DataGrid ItemsSource="{Binding list_conditionSend}">
+                    <DataGrid x:Name="conditionSendDataGrid" ItemsSource="{Binding list_conditionSend}">
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell">
                                 <Style.Triggers>
@@ -264,7 +265,8 @@
                             <DataGridTemplateColumn Header="使能" Width="40">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <CheckBox IsChecked="{Binding enable, Mode=TwoWay}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <CheckBox IsChecked="{Binding enable, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Checked="rowEnableChanged" Unchecked="rowEnableChanged" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
