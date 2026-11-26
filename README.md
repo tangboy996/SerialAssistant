@@ -2,13 +2,15 @@
 
 原软件的 1:1 复刻实现：WPF + .NET Framework 4.8，**x64 单文件 exe，无任何第三方依赖**（只引用 .NET Framework 自带程序集）。
 
+> 工程/解决方案名统一为 `SerialAssistant`（文件夹 `SerialAssistant`、`SerialAssistant.sln`、`SerialAssistant.csproj`），程序集名仍为 `串口调试助手`，因此生成的 exe 依旧是 `串口调试助手.exe`，窗口标题与配置目录也保持与原版一致。
+
 ## 打开与编译
 
-- 用 Visual Studio 2022 打开 `串口调试助手.sln`（配置为 `Release|x64` / `Debug|x64`），直接生成即可。
+- 用 Visual Studio 2022 打开 `SerialAssistant.sln`（配置为 `Release|x64` / `Debug|x64`），直接生成即可。
 - 命令行编译（需要 .NET Framework 4.8 引用程序集；若本机缺 "targeting pack"，加 `TargetFrameworkRootPath` 指向引用程序集目录）：
 
 ```
-MSBuild.exe 串口调试助手.csproj /p:Configuration=Release /p:Platform=x64 ^
+MSBuild.exe SerialAssistant.csproj /p:Configuration=Release /p:Platform=x64 ^
   /p:TargetFrameworkRootPath=<引用程序集目录>\build
 ```
 
