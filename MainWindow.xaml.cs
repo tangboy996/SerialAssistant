@@ -143,6 +143,72 @@ namespace SerialAssistant
             }
         }
 
+        /// <summary>Delete/Backspace 遇到分隔空格时跳过空格删数字，避免自动排版把空格重新插回来导致“删不掉”。</summary>
+        private void HexBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            TextBox box = sender as TextBox;
+            if (box == null) return;
+
+            if (e.Key == Key.Delete)
+            {
+                if (deleteHexCharAt(box, box.CaretIndex, true)) e.Handled = true;
+            }
+            else if (e.Key == Key.Back)
+            {
+                if (deleteHexCharAt(box, box.CaretIndex, false)) e.Handled = true;
+            }
+        }
+
+        /// <summary>删掉光标后（forward）或前一个十六进制数字，分隔空格自动跳过；返回是否已处理。</summary>
+        private bool deleteHexCharAt(TextBox box, int caret, bool forward)
+        {
+            if (box == null || ViewModel == null || !ViewModel.isSendHex) return false;
+            if (box.SelectionLength > 0) return false;
+
+            string text = box.Text ?? "";
+            int j = forward ? caret : caret - 1;
+            if (forward)
+            {
+                while (j < text.Length && text[j] == ' ') j++;
+                if (j >= text.Length || !Uri.IsHexDigit(text[j])) return false;
+            }
+            else
+            {
+                while (j >= 0 && text[j] == ' ') j--;
+                if (j < 0 || !Uri.IsHexDigit(text[j])) return false;
+            }
+
+            RemoveHexCharAt(box, j);
+            return true;
+        }
+
+        private void RemoveHexCharAt(TextBox box, int index)
+        {
+            string raw = box.Text ?? "";
+            if (index < 0 || index >= raw.Length) return;
+
+            int digitsBefore = 0;
+            for (int i = 0; i < index; i++)
+            {
+                if (Uri.IsHexDigit(raw[i])) digitsBefore++;
+            }
+
+            string normalized = formatHexText(raw.Remove(index, 1));
+
+            formattingHexText = true;
+            try
+            {
+                box.Text = normalized;
+                int newCaret = digitsBefore + digitsBefore / 2;
+                if (newCaret > normalized.Length) newCaret = normalized.Length;
+                box.CaretIndex = newCaret;
+            }
+            finally
+            {
+                formattingHexText = false;
+            }
+        }
+
         private static string formatHexText(string text)
         {
             if (string.IsNullOrEmpty(text)) return "";
