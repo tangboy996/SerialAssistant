@@ -535,6 +535,14 @@ namespace SerialAssistant
         /// </summary>
         private string completeHexTail(string text)
         {
+            string complete = padHexTail(text);
+            if (complete != text) sendText = complete;
+            return complete;
+        }
+
+        /// <summary>HEX 模式下末尾落单一位时补 0 并重新两两分组；不需要补时原样返回。</summary>
+        private string padHexTail(string text)
+        {
             if (!isSendHex) return text;
             if (string.IsNullOrEmpty(text) || text.Trim().Length == 0) return text;
 
@@ -552,9 +560,7 @@ namespace SerialAssistant
                 if (i > 0 && i % 2 == 0) result.Append(' ');
                 result.Append(hex[i]);
             }
-            string complete = result.ToString();
-            sendText = complete;
-            return complete;
+            return result.ToString();
         }
 
         private bool trySend(string text, bool showMessage)
@@ -642,7 +648,11 @@ namespace SerialAssistant
                             clcSendDataClass item = getOneClcSendData();
                             if (item != null)
                             {
-                                if (!trySend(item.content, false)) notifyClcError();
+                                // 循环行同样处理：末尾落单一位时自动补 0，并回写表格里的内容
+                                string text = item.content;
+                                string complete = padHexTail(text);
+                                if (complete != text) updateClcRowContent(item, complete);
+                                if (!trySend(complete, false)) notifyClcError();
                             }
                         }
                     }
@@ -653,6 +663,16 @@ namespace SerialAssistant
         }
 
         private bool clcErrorNotified;
+
+        /// <summary>后台线程回写循环行内容（封送到 UI 线程）。</summary>
+        private void updateClcRowContent(clcSendDataClass item, string text)
+        {
+            Dispatcher dispatcher = mainWindow != null ? mainWindow.Dispatcher : Dispatcher.CurrentDispatcher;
+            dispatcher.BeginInvoke(new Action(() =>
+            {
+                item.content = text;
+            }), DispatcherPriority.Background);
+        }
 
         /// <summary>循环发送失败时提示一次（每次开启循环发送只提示一次，避免反复弹框）。</summary>
         private void notifyClcError()
