@@ -164,7 +164,7 @@
                         <DataGrid x:Name="dataGrid_recive" ItemsSource="{Binding list_allData}" PreviewMouseLeftButtonDown="gridCellClickDeselect">
                             <DataGrid.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem Header="接收区显示内容另存为..." Click="menu_saveFile_Click" />
+                                    <MenuItem x:Name="menu_saveFile" Header="接收区内容转存到文件..." Click="menu_saveFile_Click" />
                                     <Separator />
                                     <MenuItem Header="复制所有" Click="btn_copy_Click" />
                                 </ContextMenu>

@@ -54,6 +54,7 @@
     </Compile>
     <Compile Include="MainWindowModel.cs" />
     <Compile Include="SerialModels.cs" />
+    <Compile Include="ReciveFileSaver.cs" />
     <Compile Include="XlsxWriter.cs" />
     <Compile Include="CheckMethods.cs" />
     <Compile Include="Converters.cs" />

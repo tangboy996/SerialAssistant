@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -80,6 +81,12 @@ namespace SerialAssistant
         {
             if (ViewModel != null)
             {
+                // 关闭程序前停止转存，保证文件句柄释放、最后的数据落盘
+                if (ViewModel.reciveSaver != null)
+                {
+                    try { ViewModel.reciveSaver.Stop(); } catch (Exception) { }
+                    ViewModel.reciveSaver = null;
+                }
                 ViewModel.saveSettings();
                 ViewModel.closeAll();
             }
@@ -107,23 +114,25 @@ namespace SerialAssistant
             catch (Exception) { }
         }
 
-        // ---------------- 报文转存文件：右键菜单 + Ctrl+S ----------------
+        // ---------------- 接收区内容实时转存：右键菜单 + Ctrl+S ----------------
 
-        private void menu_saveFile_Click(object sender, RoutedEventArgs e) { saveReciveFile(); }
+        private void menu_saveFile_Click(object sender, RoutedEventArgs e) { toggleReciveSaving(); }
 
-        // Ctrl+S 走同一个入口
-        private void saveAll_Executed(object sender, ExecutedRoutedEventArgs e) { saveReciveFile(); }
+        // Ctrl+S 走同一个入口：开始 / 停止转存
+        private void saveAll_Executed(object sender, ExecutedRoutedEventArgs e) { toggleReciveSaving(); }
 
         /// <summary>
-        /// 弹出“接收区显示内容另存为...”对话框：保存位置、文件名、格式全部由用户自己选。
-        /// 用 WinForms 的 SaveFileDialog 并关掉 AutoUpgradeEnabled，得到与原版一致的经典外观。
+        /// 转存开关：未转存时弹出“接收区显示内容另存为...”让用户选位置/文件名/格式，确认后开始实时写入；
+        /// 已在转存时再次触发则停止并关闭文件。
         /// </summary>
-        private void saveReciveFile()
+        private void toggleReciveSaving()
         {
             if (ViewModel == null) return;
-            if (ViewModel.list_allData.Count == 0)
+
+            // 已在转存 → 停止
+            if (ViewModel.reciveSaver != null)
             {
-                MessageBox.Show("数据区还没有数据，无需转存。", "转存文件", MessageBoxButton.OK, MessageBoxImage.Information);
+                StopReciveSaving();
                 return;
             }
 
@@ -131,7 +140,6 @@ namespace SerialAssistant
             dlg.Title = "接收区显示内容另存为...";
             dlg.Filter = "文本文件 (*.txt)|*.txt|CSV 表格 (*.csv)|*.csv|Excel 工作簿 (*.xlsx)|*.xlsx";
             dlg.FilterIndex = 1;
-            //dlg.FileName = "接收区数据_" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
             dlg.FileName = DateTime.Now.ToString("yyyyMMdd_HHmmss");
             dlg.DefaultExt = "txt";
             dlg.AddExtension = true;
@@ -143,16 +151,66 @@ namespace SerialAssistant
 
             // 格式以用户实际选定的类型为准（保存类型下拉），扩展名已由对话框补全
             int kind = resolveSaveKind(dlg.FileName, dlg.FilterIndex);
+
+            ReciveFileSaver saver;
             try
             {
-                writeReciveFile(dlg.FileName, kind);
-                MessageBox.Show("已保存 " + ViewModel.list_allData.Count + " 行到：\r\n" + dlg.FileName,
-                    "转存文件", MessageBoxButton.OK, MessageBoxImage.Information);
+                saver = new ReciveFileSaver(dlg.FileName, kind, ViewModel.isDisplayHex, ViewModel.isDisplayAscii);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("保存失败：" + ex.Message, "转存文件", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("无法创建转存文件：" + ex.Message, "转存文件", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
             }
+
+            // 写入失败（磁盘满、文件被删/被占用等）时自动停止并提示
+            saver.errorHandler = (msg) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (ViewModel != null && ViewModel.reciveSaver == saver) ViewModel.reciveSaver = null;
+                menu_saveFile.Header = "接收区内容转存到文件...";
+                MessageBox.Show(msg, "转存文件", MessageBoxButton.OK, MessageBoxImage.Error);
+            }));
+
+            ViewModel.reciveSaver = saver;
+            // 先把接收区当前已有的内容补写进文件，再开始实时追加。
+            // 期间新到的数据还排在 UI 队列里（会在这段同步代码之后入表并写入），不重不漏。
+            int prefill = 0;
+            try
+            {
+                foreach (OneSerialDataClass row in ViewModel.list_allData.ToArray())
+                {
+                    saver.Append(row);
+                    prefill++;
+                }
+            }
+            catch (Exception ex)
+            {
+                saver.Stop();
+                ViewModel.reciveSaver = null;
+                menu_saveFile.Header = "接收区内容转存到文件...";
+                MessageBox.Show("写入已有数据时出错：" + ex.Message, "转存文件", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            menu_saveFile.Header = "停止转存（" + Path.GetFileName(dlg.FileName) + "）";
+            MessageBox.Show("已开始实时转存到：\r\n" + dlg.FileName
+                + "\r\n\r\n接收区已有的 " + prefill + " 条已写入，之后每收到一条都会追加。"
+                + "\r\n再次点击菜单项或按 Ctrl+S 可停止。", "转存文件", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        /// <summary>停止实时转存并关闭文件。</summary>
+        private void StopReciveSaving()
+        {
+            ReciveFileSaver saver = ViewModel.reciveSaver;
+            if (saver == null) return;
+
+            saver.Stop();
+            ViewModel.reciveSaver = null;
+            menu_saveFile.Header = "接收区内容转存到文件...";
+
+            string tip = "已停止转存，共写入 " + saver.rowCount + " 条到：\r\n" + saver.filePath;
+            if (!string.IsNullOrEmpty(saver.lastError)) tip += "\r\n\r\n注意：" + saver.lastError;
+            MessageBox.Show(tip, "转存文件", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         /// <summary>按扩展名判定写出格式（0=txt，1=csv，2=xlsx），扩展名缺失时退回保存类型下拉的序号。</summary>
@@ -163,24 +221,6 @@ namespace SerialAssistant
             if (ext == "xlsx") return 2;
             if (ext == "txt") return 0;
             return Math.Max(0, Math.Min(2, filterIndex - 1));
-        }
-
-        /// <summary>按格式写出数据区内容：0=txt，1=csv，2=xlsx。</summary>
-        private void writeReciveFile(string fileName, int kind)
-        {
-            switch (kind)
-            {
-                case 1:
-                    // UTF-8 BOM，Excel 打开中文表头不乱码
-                    File.WriteAllText(fileName, ViewModel.buildCsv(), new UTF8Encoding(true));
-                    break;
-                case 2:
-                    XlsxWriter.Write(fileName, ViewModel.buildXlsxRows());
-                    break;
-                default:
-                    File.WriteAllText(fileName, ViewModel.buildTxtLog(), new UTF8Encoding(false));
-                    break;
-            }
         }
 
         private void btn_stopRecive_Click(object sender, RoutedEventArgs e)

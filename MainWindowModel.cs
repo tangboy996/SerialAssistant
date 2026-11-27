@@ -414,6 +414,12 @@ namespace SerialAssistant
             stopThread = true;
             closeComm();
             if (th != null && th.IsAlive) th.Join(500);
+            // 程序退出前关闭转存文件，保证最后的数据落盘
+            if (reciveSaver != null)
+            {
+                try { reciveSaver.Stop(); } catch (Exception) { }
+                reciveSaver = null;
+            }
         }
 
         // ------------------- 接收 -------------------
@@ -509,9 +515,14 @@ namespace SerialAssistant
             dispatcher.BeginInvoke(new Action(() =>
             {
                 list_allData.Add(row);
+                // 实时转存：每入库一条就写一条（txt/csv 直接追加，xlsx 由后台定时刷新）
+                if (reciveSaver != null) reciveSaver.Append(row);
                 reflushDataView();
             }), DispatcherPriority.Normal);
         }
+
+        /// <summary>接收区内容实时转存器；为 null 表示当前未转存。</summary>
+        public ReciveFileSaver reciveSaver { get; set; }
 
         private ICollectionView dataView;
 
