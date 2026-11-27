@@ -3,7 +3,9 @@ using System.ComponentModel;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace SerialAssistant
 {
@@ -109,6 +111,35 @@ namespace SerialAssistant
             if (ViewModel == null) return;
             ViewModel.isPauseDisplay = !ViewModel.isPauseDisplay;
             btn_stopRecive.Content = ViewModel.isPauseDisplay ? "继续显示" : "暂停显示";
+        }
+
+        /// <summary>
+        /// 三个表格共用：单击已选中的唯一单元格时取消选中（默认行为需 Ctrl+单击才能取消）。
+        /// 点击 CheckBox/按钮等交互控件时不接管，保证使能勾选、删除按钮的正常点击。
+        /// </summary>
+        private void gridCellClickDeselect(object sender, MouseButtonEventArgs e)
+        {
+            DataGrid grid = sender as DataGrid;
+            if (grid == null) return;
+
+            DataGridCell cell = null;
+            DependencyObject d = e.OriginalSource as DependencyObject;
+            while (d != null)
+            {
+                if (d is ButtonBase) return; // 使能勾选框、删除按钮：保持默认点击行为
+                cell = d as DataGridCell;
+                if (cell != null) break;
+                d = d is Visual || d is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(d)
+                    : LogicalTreeHelper.GetParent(d);
+            }
+
+            if (cell == null || !cell.IsSelected) return;
+            if (grid.SelectedCells.Count != 1) return; // 多选/框选时保持默认行为
+
+            grid.UnselectAll();
+            grid.UnselectAllCells(); // SelectionUnit=Cell 时必须用这个清单元格选，UnselectAll 只清行选
+            e.Handled = true; // 吞掉本次按下，避免 DataGrid 又把单元格选回去
         }
 
         // 循环/条件发送的开启勾选框：单向显示绑定，勾选变化直接写回模型，同时驱动下方控件禁用

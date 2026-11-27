@@ -155,7 +155,7 @@
                                 </TextBlock>
                             </Grid>
                         </DockPanel>
-                        <DataGrid x:Name="dataGrid_recive" ItemsSource="{Binding list_allData}">
+                        <DataGrid x:Name="dataGrid_recive" ItemsSource="{Binding list_allData}" PreviewMouseLeftButtonDown="gridCellClickDeselect">
                             <DataGrid.RowStyle>
                                 <Style TargetType="DataGridRow">
                                     <Style.Triggers>
@@ -220,7 +220,8 @@
                         </DockPanel>
                     </UniformGrid>
                     <DataGrid x:Name="clcSendDataGrid" ItemsSource="{Binding list_clcSend}"
-                              IsEnabled="{Binding enableClcSend, Converter={StaticResource InvertConverter}}">
+                              IsEnabled="{Binding enableClcSend, Converter={StaticResource InvertConverter}}"
+                              PreviewMouseLeftButtonDown="gridCellClickDeselect">
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell">
                                 <Style.Triggers>
@@ -272,7 +273,8 @@
                                 IsEnabled="{Binding enableConditionSend, Converter={StaticResource InvertConverter}}" />
                     </DockPanel>
                     <DataGrid x:Name="conditionSendDataGrid" ItemsSource="{Binding list_conditionSend}"
-                              IsEnabled="{Binding enableConditionSend, Converter={StaticResource InvertConverter}}">
+                              IsEnabled="{Binding enableConditionSend, Converter={StaticResource InvertConverter}}"
+                              PreviewMouseLeftButtonDown="gridCellClickDeselect">
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell">
                                 <Style.Triggers>
