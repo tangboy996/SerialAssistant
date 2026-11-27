@@ -122,7 +122,7 @@ namespace SerialAssistant
         private void saveAll_Executed(object sender, ExecutedRoutedEventArgs e) { saveDataOnce(); }
 
         /// <summary>
-        /// 转存开关：未转存时弹出“接收区显示内容另存为...”让用户选位置/文件名/格式，确认后开始实时写入；
+        /// 转存开关：未转存时弹出“接收区显示内容另存为”让用户选位置/文件名/格式，确认后开始实时写入；
         /// 已在转存时再次触发则停止并关闭文件。
         /// </summary>
         private void toggleReciveSaving()
@@ -137,7 +137,7 @@ namespace SerialAssistant
             }
 
             var dlg = new System.Windows.Forms.SaveFileDialog();
-            dlg.Title = "接收区显示内容另存为...";
+            dlg.Title = "接收区显示内容另存为";
             dlg.Filter = "文本文件 (*.txt)|*.txt|CSV 表格 (*.csv)|*.csv|Excel 工作簿 (*.xlsx)|*.xlsx";
             dlg.FilterIndex = 1;
             dlg.FileName = DateTime.Now.ToString("yyyyMMdd_HHmmss");
@@ -167,7 +167,7 @@ namespace SerialAssistant
             saver.errorHandler = (msg) => Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (ViewModel != null && ViewModel.reciveSaver == saver) ViewModel.reciveSaver = null;
-                menu_saveFile.Header = "接收区内容转存到文件...";
+                menu_saveFile.Header = "接收区内容转存到文件";
                 MessageBox.Show(msg, "转存文件", MessageBoxButton.OK, MessageBoxImage.Error);
             }));
 
@@ -187,7 +187,7 @@ namespace SerialAssistant
             {
                 saver.Stop();
                 ViewModel.reciveSaver = null;
-                menu_saveFile.Header = "接收区内容转存到文件...";
+                menu_saveFile.Header = "接收区内容转存到文件";
                 MessageBox.Show("写入已有数据时出错：" + ex.Message, "转存文件", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
@@ -206,7 +206,7 @@ namespace SerialAssistant
 
             saver.Stop();
             ViewModel.reciveSaver = null;
-            menu_saveFile.Header = "接收区内容转存到文件...";
+            menu_saveFile.Header = "接收区内容转存到文件";
 
             string tip = "已停止转存，共写入 " + saver.rowCount + " 条到：\r\n" + saver.filePath;
             if (!string.IsNullOrEmpty(saver.lastError)) tip += "\r\n\r\n注意：" + saver.lastError;
@@ -241,7 +241,7 @@ namespace SerialAssistant
             }
 
             var dlg = new System.Windows.Forms.SaveFileDialog();
-            dlg.Title = "接收区显示内容另存为...";
+            dlg.Title = "接收区显示内容另存为";
             dlg.Filter = "文本文件 (*.txt)|*.txt|CSV 表格 (*.csv)|*.csv|Excel 工作簿 (*.xlsx)|*.xlsx";
             dlg.FilterIndex = 1;
             dlg.FileName = DateTime.Now.ToString("yyyyMMdd_HHmmss");
