@@ -1253,11 +1253,18 @@ namespace SerialAssistant
         public string buildCsv()
         {
             StringBuilder sb = new StringBuilder();
-            bool withAscii = isDisplayAscii;
-
             sb.Append("方向,时间,HEX数据");
-            if (withAscii) sb.Append(",ASCII数据");
+            if (isDisplayAscii) sb.Append(",ASCII数据");
             sb.Append("\r\n");
+            sb.Append(buildCsvDataRowsOnly());
+            return sb.ToString();
+        }
+
+        /// <summary>只输出 CSV 数据行（不含表头），供“追加”到已有文件时使用。</summary>
+        public string buildCsvDataRowsOnly()
+        {
+            StringBuilder sb = new StringBuilder();
+            bool withAscii = isDisplayAscii;
 
             foreach (OneSerialDataClass row in list_allData)
             {

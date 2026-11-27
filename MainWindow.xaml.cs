@@ -171,8 +171,18 @@ namespace SerialAssistant
             dlg.RestoreDirectory = true;
             dlg.AutoUpgradeEnabled = false; // 经典老式外观，与原版一致
             dlg.ShowHelp = false;
+            dlg.OverwritePrompt = false;    // 覆盖/追加交给下面的三选对话框
 
             if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+
+            // 文件已存在 → 覆盖 / 追加 / 取消
+            bool append = false;
+            if (File.Exists(dlg.FileName))
+            {
+                int choice = SaveConflictDialog.Show(dlg.FileName);
+                if (choice == SaveConflictDialog.Cancel) return;
+                append = choice == SaveConflictDialog.Append;
+            }
 
             // 格式以用户实际选定的类型为准（保存类型下拉），扩展名已由对话框补全
             int kind = resolveSaveKind(dlg.FileName, dlg.FilterIndex);
@@ -180,7 +190,7 @@ namespace SerialAssistant
             ReciveFileSaver saver;
             try
             {
-                saver = new ReciveFileSaver(dlg.FileName, kind, ViewModel.isDisplayHex, ViewModel.isDisplayAscii);
+                saver = new ReciveFileSaver(dlg.FileName, kind, ViewModel.isDisplayHex, ViewModel.isDisplayAscii, append);
             }
             catch (Exception ex)
             {
@@ -279,8 +289,18 @@ namespace SerialAssistant
             dlg.RestoreDirectory = true;
             dlg.AutoUpgradeEnabled = false; // 经典老式外观，与原版一致
             dlg.ShowHelp = false;
+            dlg.OverwritePrompt = false;    // 覆盖/追加交给下面的三选对话框
 
             if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+
+            // 文件已存在 → 覆盖 / 追加 / 取消
+            bool append = false;
+            if (File.Exists(dlg.FileName))
+            {
+                int choice = SaveConflictDialog.Show(dlg.FileName);
+                if (choice == SaveConflictDialog.Cancel) return;
+                append = choice == SaveConflictDialog.Append;
+            }
 
             int kind = resolveSaveKind(dlg.FileName, dlg.FilterIndex);
             try
@@ -288,17 +308,24 @@ namespace SerialAssistant
                 switch (kind)
                 {
                     case 1:
-                        // UTF-8 BOM，Excel 打开中文表头不乱码
-                        File.WriteAllText(dlg.FileName, ViewModel.buildCsv(), new UTF8Encoding(true));
+                        // CSV 追加：文件已有内容时不重复写表头
+                        if (append)
+                            File.AppendAllText(dlg.FileName, ViewModel.buildCsvDataRowsOnly(), new UTF8Encoding(false));
+                        else
+                            File.WriteAllText(dlg.FileName, ViewModel.buildCsv(), new UTF8Encoding(true));
                         break;
                     case 2:
-                        XlsxWriter.Write(dlg.FileName, ViewModel.buildXlsxRows());
+                        XlsxWriter.Write(dlg.FileName, ViewModel.buildXlsxRows(), append);
                         break;
                     default:
-                        File.WriteAllText(dlg.FileName, ViewModel.buildTxtLog(), new UTF8Encoding(false));
+                        // TXT 追加：直接接在文件末尾（每组自带结尾空行）
+                        if (append)
+                            File.AppendAllText(dlg.FileName, ViewModel.buildTxtLog(), new UTF8Encoding(false));
+                        else
+                            File.WriteAllText(dlg.FileName, ViewModel.buildTxtLog(), new UTF8Encoding(false));
                         break;
                 }
-                MessageBox.Show("已保存 " + ViewModel.list_allData.Count + " 行到：\r\n" + dlg.FileName,
+                MessageBox.Show((append ? "已追加 " : "已保存 ") + ViewModel.list_allData.Count + " 行到：\r\n" + dlg.FileName,
                     "保存数据", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)

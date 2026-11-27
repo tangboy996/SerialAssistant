@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
 
 namespace SerialAssistant
@@ -14,6 +15,34 @@ namespace SerialAssistant
     {
         public static void Write(string path, List<string[]> rows)
         {
+            Write(path, rows, false);
+        }
+
+        /// <param name="append">true=把已有文件内容读出后合并写入（追加），false=覆盖</param>
+        public static void Write(string path, List<string[]> rows, bool append)
+        {
+            if (append && File.Exists(path) && new FileInfo(path).Length > 0)
+            {
+                List<string[]> existing = Read(path);
+                if (existing == null)
+                    throw new InvalidOperationException("现有文件不是可识别的 Excel 结构，无法追加，请选择覆盖。");
+
+                bool hasData = rows != null && rows.Count > 0;
+                if (existing.Count > 0 && hasData && existing[0].Length != rows[0].Length)
+                    throw new InvalidOperationException("现有表格列数与当前导出列数不同（可能“显示ASCII”设置变了），无法追加，请选择覆盖。");
+
+                var merged = new List<string[]>(existing);
+                if (hasData)
+                {
+                    // 已有文件带同样的表头时跳过一次表头，避免重复
+                    bool sameHeader = existing.Count > 0 && existing[0].Length == rows[0].Length
+                                      && existing[0].Length > 0 && existing[0][0] == rows[0][0];
+                    if (sameHeader) merged.AddRange(rows.GetRange(1, rows.Count - 1));
+                    else merged.AddRange(rows);
+                }
+                rows = merged;
+            }
+
             using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
             using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
             {
@@ -143,6 +172,62 @@ namespace SerialAssistant
             {
                 w.Write(content);
             }
+        }
+
+        /// <summary>
+        /// 读取本项目生成的 xlsx（inlineStr 单元格），返回逐行文本数组。
+        /// 用于“追加”时把已有内容合并进来；遇到无法识别的结构返回 null。
+        /// </summary>
+        public static List<string[]> Read(string path)
+        {
+            if (!File.Exists(path)) return new List<string[]>();
+            try
+            {
+                using (var zip = ZipFile.OpenRead(path))
+                {
+                    ZipArchiveEntry sheet = zip.GetEntry("xl/worksheets/sheet1.xml");
+                    if (sheet == null) return null;
+
+                    var rows = new List<string[]>();
+                    using (Stream s = sheet.Open())
+                    {
+                        var doc = System.Xml.Linq.XDocument.Load(s);
+                        var ns = doc.Root.GetDefaultNamespace();
+                        foreach (var rowEl in doc.Root.Descendants(ns + "row"))
+                        {
+                            var cells = new List<string>();
+                            foreach (var c in rowEl.Elements(ns + "c"))
+                            {
+                                string reference = (string)c.Attribute("r");
+                                int col = ColumnIndex(reference);
+                                while (cells.Count < col) cells.Add("");
+                                var t = c.Descendants(ns + "t").FirstOrDefault();
+                                if (cells.Count == col) cells.Add(t == null ? "" : t.Value);
+                                else cells[col] = t == null ? "" : t.Value;
+                            }
+                            rows.Add(cells.ToArray());
+                        }
+                    }
+                    return rows;
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>"A1" → 0，"B1" → 1，"AA1" → 26</summary>
+        private static int ColumnIndex(string cellReference)
+        {
+            if (string.IsNullOrEmpty(cellReference)) return 0;
+            int col = 0;
+            foreach (char ch in cellReference)
+            {
+                if (ch < 'A' || ch > 'Z') break;
+                col = col * 26 + (ch - 'A' + 1);
+            }
+            return Math.Max(0, col - 1);
         }
     }
 }

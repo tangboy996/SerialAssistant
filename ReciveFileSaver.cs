@@ -35,32 +35,59 @@ namespace SerialAssistant
         private const int XlsxRefreshMs = 1000;
 
         public ReciveFileSaver(string path, int kind, bool displayHex, bool displayAscii)
+            : this(path, kind, displayHex, displayAscii, false) { }
+
+        /// <param name="append">true=追加到已有文件，false=覆盖</param>
+        public ReciveFileSaver(string path, int kind, bool displayHex, bool displayAscii, bool append)
         {
             this.filePath = path;
             this.kind = kind;
             withAscii = displayAscii;
             useAscii = !displayHex && displayAscii;
 
+            bool fileHasContent = append && File.Exists(path) && new FileInfo(path).Length > 0;
+
             if (kind == 2)
             {
                 xlsxRows = new List<string[]>();
-                xlsxRows.Add(withAscii
-                    ? new[] { "方向", "时间", "HEX数据", "ASCII数据" }
-                    : new[] { "方向", "时间", "HEX数据" });
+                if (fileHasContent)
+                {
+                    // 追加：把已有表格内容读进来，作为整份重写的初始内容
+                    List<string[]> existing = XlsxWriter.Read(path);
+                    if (existing == null)
+                        throw new InvalidOperationException("现有文件结构无法识别，请选择覆盖或取消。");
+                    if (existing.Count > 0 && existing[0].Length != (withAscii ? 4 : 3))
+                        throw new InvalidOperationException("现有表格列结构与当前“显示ASCII”设置不同，请选择覆盖或取消。");
+                    xlsxRows.AddRange(existing);
+                    if (xlsxRows.Count == 0) xlsxRows.Add(HeaderRow());
+                }
+                else
+                {
+                    xlsxRows.Add(HeaderRow());
+                }
                 XlsxWriter.Write(filePath, xlsxRows);
                 xlsxTimer = new Timer(OnXlsxTick, null, XlsxRefreshMs, XlsxRefreshMs);
             }
             else
             {
                 // FileShare 放开到 ReadWrite|Delete：转存期间记事本、Excel 等仍可打开/复制该文件
-                FileStream fs = new FileStream(filePath, FileMode.Create, FileAccess.Write,
-                                              FileShare.ReadWrite | FileShare.Delete);
+                FileStream fs = new FileStream(path, append ? FileMode.Append : FileMode.Create,
+                                              FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
                 // csv 带 UTF-8 BOM，Excel 打开中文表头不乱码
-                writer = new StreamWriter(fs, kind == 1 ? new UTF8Encoding(true) : new UTF8Encoding(false));
+                bool writeBom = kind == 1 && !fileHasContent;
+                writer = new StreamWriter(fs, writeBom ? new UTF8Encoding(true) : new UTF8Encoding(false));
                 writer.AutoFlush = true; // 每条立即落盘
-                if (kind == 1)
+                // csv 表头只在文件原本为空时写，避免追加时出现重复表头
+                if (kind == 1 && !fileHasContent)
                     writer.Write(withAscii ? "方向,时间,HEX数据,ASCII数据\r\n" : "方向,时间,HEX数据\r\n");
             }
+        }
+
+        private string[] HeaderRow()
+        {
+            return withAscii
+                ? new[] { "方向", "时间", "HEX数据", "ASCII数据" }
+                : new[] { "方向", "时间", "HEX数据" };
         }
 
         /// <summary>写入一条记录（IN/OUT 都记）。</summary>
