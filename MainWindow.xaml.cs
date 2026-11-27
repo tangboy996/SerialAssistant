@@ -179,7 +179,7 @@ namespace SerialAssistant
             bool append = false;
             if (File.Exists(dlg.FileName))
             {
-                int choice = SaveConflictDialog.Show(dlg.FileName);
+                int choice = SaveConflictDialog.Show(dlg.FileName, this);
                 if (choice == SaveConflictDialog.Cancel) return;
                 append = choice == SaveConflictDialog.Append;
             }
@@ -297,7 +297,7 @@ namespace SerialAssistant
             bool append = false;
             if (File.Exists(dlg.FileName))
             {
-                int choice = SaveConflictDialog.Show(dlg.FileName);
+                int choice = SaveConflictDialog.Show(dlg.FileName, this);
                 if (choice == SaveConflictDialog.Cancel) return;
                 append = choice == SaveConflictDialog.Append;
             }
