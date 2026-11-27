@@ -33,6 +33,21 @@ namespace SerialAssistant
         public string asciiData { get; set; }
     }
 
+    /// <summary>
+    /// CSV 导出时的时间列文本化处理。
+    /// Excel / WPS 打开 CSV 时会把“2026-11-27 16:07:37.652”自动识别成日期值，
+    /// 再按窄列的短格式（mm:ss.0）显示成“07:37.7”。把日期与时间之间的空格换成
+    /// 不间断空格 U+00A0，表格软件就按纯文本显示，记事本里看着仍是普通空格。
+    /// </summary>
+    public static class TimeText
+    {
+        public static string ForCsv(string buildTime)
+        {
+            if (string.IsNullOrEmpty(buildTime)) return "";
+            return buildTime.Replace(" ", "\u00A0");
+        }
+    }
+
     /// <summary>循环发送表中的一行。</summary>
     public class clcSendDataClass : NotifyPropertyChanged
     {

@@ -265,7 +265,7 @@ namespace SerialAssistant
         {
             StringBuilder sb = new StringBuilder();
             sb.Append(CsvField(Dir(row))).Append(',')
-              .Append(CsvField(row.buildTime)).Append(',')
+              .Append(CsvField(TimeText.ForCsv(row.buildTime))).Append(',')
               .Append(CsvField(row.hexData));
             if (withAscii) sb.Append(',').Append(CsvField(row.asciiData));
             sb.Append("\r\n");

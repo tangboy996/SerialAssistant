@@ -1269,7 +1269,7 @@ namespace SerialAssistant
             foreach (OneSerialDataClass row in list_allData)
             {
                 sb.Append(csvField(row.inOrOut == "IN" ? "RECV" : "SEND")).Append(',')
-                  .Append(csvField(row.buildTime)).Append(',')
+                  .Append(csvField(TimeText.ForCsv(row.buildTime))).Append(',')
                   .Append(csvField(row.hexData));
                 if (withAscii) sb.Append(',').Append(csvField(row.asciiData));
                 sb.Append("\r\n");
