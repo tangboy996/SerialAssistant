@@ -10,10 +10,12 @@
     <Window.CommandBindings>
         <CommandBinding Command="ApplicationCommands.Save" Executed="saveAll_Executed" />
         <CommandBinding Command="{x:Static local:MainWindow.reciveTransferCommand}" Executed="reciveTransfer_Executed" />
+        <CommandBinding Command="{x:Static local:MainWindow.recivePauseCommand}" Executed="recivePause_Executed" />
     </Window.CommandBindings>
     <Window.InputBindings>
         <KeyBinding Command="ApplicationCommands.Save" Gesture="Ctrl+S" />
         <KeyBinding Command="{x:Static local:MainWindow.reciveTransferCommand}" Gesture="Ctrl+R" />
+        <KeyBinding Command="{x:Static local:MainWindow.recivePauseCommand}" Gesture="Ctrl+Z" />
     </Window.InputBindings>
     <Window.Resources>
         <local:InvertConverter x:Key="InvertConverter" />
@@ -167,6 +169,7 @@
                             <DataGrid.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem x:Name="menu_saveFile" Header="接收区内容转存到文件" Click="menu_saveFile_Click" />
+                                    <MenuItem x:Name="menu_pauseFile" Header="暂停转存（Ctrl+Z）" Click="menu_pauseFile_Click" Visibility="Collapsed" />
                                     <MenuItem Header="保存数据区内容到文件" Click="menu_saveData_Click" />
                                     <Separator />
                                     <MenuItem Header="复制所有" Click="btn_copy_Click" />

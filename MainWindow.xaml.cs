@@ -17,6 +17,9 @@ namespace SerialAssistant
         public static readonly RoutedUICommand reciveTransferCommand =
             new RoutedUICommand("转存接收区内容", "ReciveTransfer", typeof(MainWindow));
 
+        public static readonly RoutedUICommand recivePauseCommand =
+            new RoutedUICommand("暂停/继续转存", "RecivePause", typeof(MainWindow));
+
         public MainWindowModel ViewModel { get; set; }
 
         public MainWindow()
@@ -125,21 +128,64 @@ namespace SerialAssistant
         // Ctrl+R：转存开关
         private void reciveTransfer_Executed(object sender, ExecutedRoutedEventArgs e) { toggleReciveSaving(); }
 
+        // Ctrl+Z：暂停/继续转存
+        private void recivePause_Executed(object sender, ExecutedRoutedEventArgs e) { togglePauseReciveSaving(); }
+
+        private void menu_pauseFile_Click(object sender, RoutedEventArgs e) { togglePauseReciveSaving(); }
+
         private string titleBase;
 
-        /// <summary>转存状态标识：标题栏追加“● 转存中”，停止后恢复原标题。</summary>
-        private void setTransferTitle(bool on)
+        /// <summary>转存状态标识（0=未转存，1=转存中，2=已暂停），停止后恢复原标题。</summary>
+        private void setTransferTitle(int state)
         {
             if (ViewModel == null) return;
-            if (on)
+            if (state != 0)
             {
                 if (titleBase == null) titleBase = ViewModel.Title;
-                ViewModel.Title = titleBase + "   ● 转存中";
+                ViewModel.Title = titleBase + (state == 2 ? "   ● 转存中（已暂停）" : "   ● 转存中");
             }
             else if (titleBase != null)
             {
                 ViewModel.Title = titleBase;
                 titleBase = null;
+            }
+        }
+
+        /// <summary>按转存当前状态同步右键菜单项：未转存时隐藏“暂停转存”。</summary>
+        private void syncPauseMenu()
+        {
+            if (menu_pauseFile == null) return;
+            ReciveFileSaver saver = ViewModel == null ? null : ViewModel.reciveSaver;
+            if (saver == null)
+            {
+                menu_pauseFile.Visibility = Visibility.Collapsed;
+                menu_pauseFile.Header = "暂停转存（Ctrl+Z）";
+                return;
+            }
+            menu_pauseFile.Visibility = Visibility.Visible;
+            menu_pauseFile.Header = saver.isPaused
+                ? "继续转存（" + Path.GetFileName(saver.filePath) + "）  Ctrl+Z"
+                : "暂停转存（Ctrl+Z）";
+        }
+
+        /// <summary>Ctrl+Z / 右键菜单：转存中在“暂停”和“继续”之间切换。</summary>
+        private void togglePauseReciveSaving()
+        {
+            if (ViewModel == null || ViewModel.reciveSaver == null) return;
+            ReciveFileSaver saver = ViewModel.reciveSaver;
+
+            if (saver.isPaused)
+            {
+                bool ok = saver.Resume();
+                if (!ok) { syncPauseMenu(); return; } // 补写失败会走 errorHandler 自动停止
+                syncPauseMenu();
+                setTransferTitle(1);
+            }
+            else
+            {
+                if (!saver.Pause()) return;
+                syncPauseMenu();
+                setTransferTitle(2);
             }
         }
 
@@ -203,7 +249,8 @@ namespace SerialAssistant
             {
                 if (ViewModel != null && ViewModel.reciveSaver == saver) ViewModel.reciveSaver = null;
                 menu_saveFile.Header = "接收区内容转存到文件";
-                setTransferTitle(false);
+                setTransferTitle(0);
+                syncPauseMenu();
                 MessageBox.Show(msg, "转存文件", MessageBoxButton.OK, MessageBoxImage.Error);
             }));
 
@@ -224,16 +271,18 @@ namespace SerialAssistant
                 saver.Stop();
                 ViewModel.reciveSaver = null;
                 menu_saveFile.Header = "接收区内容转存到文件";
-                setTransferTitle(false);
+                setTransferTitle(0);
+                syncPauseMenu();
                 MessageBox.Show("写入已有数据时出错：" + ex.Message, "转存文件", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
             menu_saveFile.Header = "停止转存（" + Path.GetFileName(dlg.FileName) + "）";
-            setTransferTitle(true); // 标题栏显示 ● 转存中
+            setTransferTitle(1); // 标题栏显示 ● 转存中
+            syncPauseMenu();
             MessageBox.Show("已开始实时转存到：\r\n" + dlg.FileName
                 + "\r\n\r\n接收区已有的 " + prefill + " 条已写入，之后每收到一条都会追加。"
-                + "\r\n再次点击该菜单项或按 Ctrl+R 可停止转存。", "转存文件", MessageBoxButton.OK, MessageBoxImage.Information);
+                + "\r\n再次点击该菜单项或按 Ctrl+R 可停止转存；按 Ctrl+Z 可暂停/继续转存。", "转存文件", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         /// <summary>停止实时转存并关闭文件。</summary>
@@ -242,12 +291,19 @@ namespace SerialAssistant
             ReciveFileSaver saver = ViewModel.reciveSaver;
             if (saver == null) return;
 
+            // 暂停状态下直接停止：先提示缓存数据未写入，避免数据悄悄丢掉
+            int buffered = saver.pendingCount;
+            bool wasPaused = saver.isPaused;
+
             saver.Stop();
             ViewModel.reciveSaver = null;
             menu_saveFile.Header = "接收区内容转存到文件";
-            setTransferTitle(false);
+            setTransferTitle(0);
+            syncPauseMenu();
 
             string tip = "已停止转存，共写入 " + saver.rowCount + " 条到：\r\n" + saver.filePath;
+            if (wasPaused && buffered > 0)
+                tip += "\r\n\r\n注意：当时处于暂停状态，" + buffered + " 条缓存数据未写入文件。";
             if (!string.IsNullOrEmpty(saver.lastError)) tip += "\r\n\r\n注意：" + saver.lastError;
             MessageBox.Show(tip, "转存文件", MessageBoxButton.OK, MessageBoxImage.Information);
         }

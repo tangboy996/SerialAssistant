@@ -31,8 +31,16 @@ namespace SerialAssistant
         private Timer xlsxTimer;
         private bool stopped;
         private bool dirty;
+        private bool paused;                            // 暂停转存：只缓存不落盘
+        private List<OneSerialDataClass> pending;       // 暂停期间收到的记录
 
         private const int XlsxRefreshMs = 1000;
+
+        /// <summary>当前是否处于暂停转存状态。</summary>
+        public bool isPaused { get { lock (sync) return paused; } }
+
+        /// <summary>暂停期间缓存的记录条数（恢复时会补写）。</summary>
+        public int pendingCount { get { lock (sync) return pending == null ? 0 : pending.Count; } }
 
         public ReciveFileSaver(string path, int kind, bool displayHex, bool displayAscii)
             : this(path, kind, displayHex, displayAscii, false) { }
@@ -90,7 +98,7 @@ namespace SerialAssistant
                 : new[] { "方向", "时间", "HEX数据" };
         }
 
-        /// <summary>写入一条记录（IN/OUT 都记）。</summary>
+        /// <summary>写入一条记录（IN/OUT 都记）。暂停期间只进缓存，恢复时再补写。</summary>
         public void Append(OneSerialDataClass row)
         {
             if (row == null) return;
@@ -100,24 +108,15 @@ namespace SerialAssistant
             lock (sync)
             {
                 if (stopped) return;
-                rowCount++;
+                if (paused)
+                {
+                    if (pending == null) pending = new List<OneSerialDataClass>();
+                    pending.Add(row);
+                    return;
+                }
                 try
                 {
-                    if (kind == 2)
-                    {
-                        xlsxRows.Add(withAscii
-                            ? new[] { Dir(row), row.buildTime, row.hexData, row.asciiData }
-                            : new[] { Dir(row), row.buildTime, row.hexData });
-                        dirty = true;
-                    }
-                    else if (kind == 1)
-                    {
-                        writer.Write(FormatCsv(row));
-                    }
-                    else
-                    {
-                        writer.Write(FormatTxt(row));
-                    }
+                    WriteRow(row);
                 }
                 catch (Exception ex)
                 {
@@ -131,6 +130,71 @@ namespace SerialAssistant
             if (failed && errorHandler != null) errorHandler("转存写入失败，已停止：" + msg);
         }
 
+        /// <summary>调用方需持有 sync 锁。</summary>
+        private void WriteRow(OneSerialDataClass row)
+        {
+            rowCount++;
+            if (kind == 2)
+            {
+                xlsxRows.Add(withAscii
+                    ? new[] { Dir(row), row.buildTime, row.hexData, row.asciiData }
+                    : new[] { Dir(row), row.buildTime, row.hexData });
+                dirty = true;
+            }
+            else if (kind == 1)
+            {
+                writer.Write(FormatCsv(row));
+            }
+            else
+            {
+                writer.Write(FormatTxt(row));
+            }
+        }
+
+        /// <summary>暂停转存：之后收到的数据先缓存，文件保持打开。</summary>
+        public bool Pause()
+        {
+            lock (sync)
+            {
+                if (stopped || paused) return false;
+                paused = true;
+                if (pending == null) pending = new List<OneSerialDataClass>();
+                return true;
+            }
+        }
+
+        /// <summary>恢复转存：先把暂停期间缓存的数据补写，再继续实时写入。</summary>
+        public bool Resume()
+        {
+            bool failed = false;
+            string msg = null;
+
+            lock (sync)
+            {
+                if (stopped || !paused) return false;
+                paused = false;
+                if (pending != null)
+                {
+                    try
+                    {
+                        foreach (OneSerialDataClass row in pending) WriteRow(row);
+                    }
+                    catch (Exception ex)
+                    {
+                        lastError = ex.Message;
+                        msg = ex.Message;
+                        failed = true;
+                        StopInternal();
+                    }
+                    pending.Clear();
+                    pending = null;
+                }
+            }
+
+            if (failed && errorHandler != null) errorHandler("转存写入失败，已停止：" + msg);
+            return !failed;
+        }
+
         /// <summary>停止转存并关闭文件（xlsx 会补写最后一次）。</summary>
         public void Stop()
         {
@@ -141,6 +205,8 @@ namespace SerialAssistant
         {
             if (stopped) return;
             stopped = true;
+            paused = false;
+            if (pending != null) { pending.Clear(); pending = null; }
 
             if (xlsxTimer != null)
             {
