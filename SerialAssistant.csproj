@@ -36,6 +36,8 @@
     <Reference Include="System.Xml" />
     <Reference Include="System.Xaml" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="WindowsBase" />
     <Reference Include="PresentationCore" />
     <Reference Include="PresentationFramework" />
@@ -51,6 +53,7 @@
     </Compile>
     <Compile Include="MainWindowModel.cs" />
     <Compile Include="SerialModels.cs" />
+    <Compile Include="XlsxWriter.cs" />
     <Compile Include="CheckMethods.cs" />
     <Compile Include="Converters.cs" />
     <Compile Include="DelegateCommand.cs" />

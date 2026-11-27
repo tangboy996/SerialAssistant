@@ -7,6 +7,12 @@
         WindowStartupLocation="CenterScreen"
         FontFamily="Microsoft YaHei UI" FontSize="12"
         Closing="WindowViewBase_Closing">
+    <Window.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.Save" Executed="saveAll_Executed" />
+    </Window.CommandBindings>
+    <Window.InputBindings>
+        <KeyBinding Command="ApplicationCommands.Save" Gesture="Ctrl+S" />
+    </Window.InputBindings>
     <Window.Resources>
         <local:InvertConverter x:Key="InvertConverter" />
         <Style TargetType="DataGrid">
@@ -156,6 +162,15 @@
                             </Grid>
                         </DockPanel>
                         <DataGrid x:Name="dataGrid_recive" ItemsSource="{Binding list_allData}" PreviewMouseLeftButtonDown="gridCellClickDeselect">
+                            <DataGrid.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="转存为文本 (*.txt)" Click="menu_saveTxt_Click" />
+                                    <MenuItem Header="转存为 CSV (*.csv)" Click="menu_saveCsv_Click" />
+                                    <MenuItem Header="转存为 Excel (*.xlsx)" Click="menu_saveXlsx_Click" />
+                                    <Separator />
+                                    <MenuItem Header="复制所有" Click="btn_copy_Click" />
+                                </ContextMenu>
+                            </DataGrid.ContextMenu>
                             <DataGrid.RowStyle>
                                 <Style TargetType="DataGridRow">
                                     <Style.Triggers>

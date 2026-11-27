@@ -1207,5 +1207,85 @@ namespace SerialAssistant
             }
             return sb.ToString();
         }
+
+        // ------------------- 报文转存文件 -------------------
+
+        /// <summary>
+        /// 转存 TXT 的日志格式：每组为 “头部一行 + 数据一行 + 空一行”。
+        /// 头部形如 [时间]# RECV HEX>；显示 HEX 时输出 HEX 数据，只显示 ASCII 时输出 ASCII 字符串。
+        /// </summary>
+        public string buildTxtLog()
+        {
+            StringBuilder sb = new StringBuilder();
+            bool useAscii = !isDisplayHex && isDisplayAscii;
+            string tag = useAscii ? "ASCII" : "HEX";
+
+            foreach (OneSerialDataClass row in list_allData)
+            {
+                sb.Append('[').Append(row.buildTime).Append("]# ")
+                  .Append(row.inOrOut == "IN" ? "RECV" : "SEND")
+                  .Append(' ').Append(tag).Append('>').Append("\r\n");
+                sb.Append(useAscii ? row.asciiData : bytesWithTrailingSpace(row.hexData)).Append("\r\n");
+                sb.Append("\r\n");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>HEX 数据每字节后补一个空格（行尾也带），与样本日志保持一致。</summary>
+        private static string bytesWithTrailingSpace(string hex)
+        {
+            if (string.IsNullOrEmpty(hex)) return "";
+            return hex.TrimEnd() + " ";
+        }
+
+        /// <summary>转存 CSV：ASCII 列仅在勾选“显示ASCII”时输出。</summary>
+        public string buildCsv()
+        {
+            StringBuilder sb = new StringBuilder();
+            bool withAscii = isDisplayAscii;
+
+            sb.Append("方向,时间,HEX数据");
+            if (withAscii) sb.Append(",ASCII数据");
+            sb.Append("\r\n");
+
+            foreach (OneSerialDataClass row in list_allData)
+            {
+                sb.Append(csvField(row.inOrOut == "IN" ? "RECV" : "SEND")).Append(',')
+                  .Append(csvField(row.buildTime)).Append(',')
+                  .Append(csvField(row.hexData));
+                if (withAscii) sb.Append(',').Append(csvField(row.asciiData));
+                sb.Append("\r\n");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>CSV 字段转义：含逗号、双引号、换行时用双引号包裹，内部双引号翻倍。</summary>
+        private static string csvField(string value)
+        {
+            if (value == null) return "";
+            if (value.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0)
+                return "\"" + value.Replace("\"", "\"\"") + "\"";
+            return value;
+        }
+
+        /// <summary>转存 XLSX 的行数组（首行为表头），ASCII 列仅在勾选“显示ASCII”时输出。</summary>
+        public System.Collections.Generic.List<string[]> buildXlsxRows()
+        {
+            var rows = new System.Collections.Generic.List<string[]>();
+            bool withAscii = isDisplayAscii;
+
+            rows.Add(withAscii
+                ? new[] { "方向", "时间", "HEX数据", "ASCII数据" }
+                : new[] { "方向", "时间", "HEX数据" });
+
+            foreach (OneSerialDataClass row in list_allData)
+            {
+                string dir = row.inOrOut == "IN" ? "RECV" : "SEND";
+                rows.Add(withAscii
+                    ? new[] { dir, row.buildTime, row.hexData, row.asciiData }
+                    : new[] { dir, row.buildTime, row.hexData });
+            }
+            return rows;
+        }
     }
 }
