@@ -47,7 +47,8 @@ namespace SerialAssistant
         {
             this.mainWindow = mainWindow;
 
-            Title = "五味子串口调试助手3.0    BUG联系Tel：15502019059";
+            //Title = "五味子串口调试助手1.0    BUG联系Tel：18888888888";
+            Title = "五味子串口调试助手";
 
             checkArr = new List<checkBase>();
             checkArr.Add(new checkNoneCheck());
@@ -1089,7 +1090,7 @@ namespace SerialAssistant
 
         // ------------------- 配置持久化 -------------------
 
-        /// <summary>读取 user.config（%LOCALAPPDATA%\五味子串口调试助手3\...\user.config）。</summary>
+        /// <summary>读取 user.config（%LOCALAPPDATA%\五味子串口调试助手\...\user.config）。</summary>
         private void loadSettings()
         {
             try

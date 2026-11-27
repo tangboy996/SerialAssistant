@@ -5,12 +5,12 @@ using System.Windows;
 // 常规程序集信息由下列属性控制
 // 修改这些属性值可更改与程序集关联的信息。
 
-[assembly: AssemblyTitle("五味子串口调试助手3")]
+[assembly: AssemblyTitle("五味子串口调试助手")]
 [assembly: AssemblyDescription("")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("")]
-[assembly: AssemblyProduct("五味子串口调试助手3")]
-[assembly: AssemblyCopyright("Copyright © 2017")]
+[assembly: AssemblyProduct("五味子串口调试助手")]
+[assembly: AssemblyCopyright("Copyright © 2026")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 

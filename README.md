@@ -1,8 +1,8 @@
-# 五味子串口调试助手3.0 —— 复刻版
+# 五味子串口调试助手1.0 —— 复刻版
 
 原软件的 1:1 复刻实现：WPF + .NET Framework 4.8，**x64 单文件 exe，无任何第三方依赖**（只引用 .NET Framework 自带程序集）。
 
-> 工程/解决方案名统一为 `SerialAssistant`（文件夹 `SerialAssistant`、`SerialAssistant.sln`、`SerialAssistant.csproj`），程序集名仍为 `串口调试助手`，因此生成的 exe 依旧是 `串口调试助手.exe`，窗口标题与配置目录也保持与原版一致。
+> 工程/解决方案名统一为 `SerialAssistant`（文件夹 `SerialAssistant`、`SerialAssistant.sln`、`SerialAssistant.csproj`），程序集名仍为 `五味子串口调试助手`，因此生成的 exe 依旧是 `五味子串口调试助手.exe`，窗口标题与配置目录也保持与原版一致。
 
 ## 打开与编译
 
@@ -24,7 +24,7 @@ MSBuild.exe SerialAssistant.csproj /p:Configuration=Release /p:Platform=x64 ^
   /p:TargetFrameworkRootPath=<引用程序集目录>\build
 ```
 
-产物：`bin\Release\串口调试助手.exe`（PE32+，Machine 0x8664，单文件，直接拷贝运行）。
+产物：`bin\Release\五味子串口调试助手.exe`（PE32+，Machine 0x8664，单文件，直接拷贝运行）。
 
 ## 复刻内容
 
@@ -40,10 +40,10 @@ MSBuild.exe SerialAssistant.csproj /p:Configuration=Release /p:Platform=x64 ^
 
 关闭窗口时把 4 项用户配置写入 `user.config`，启动时读回，键名与格式与原程序一致：
 
-- 位置：`%LOCALAPPDATA%\五味子串口调试助手3\<exe文件名>_Url_<exe路径哈希>\<AssemblyVersion>\user.config`
+- 位置：`%LOCALAPPDATA%\五味子串口调试助手\<exe文件名>_Url_<exe路径哈希>\<AssemblyVersion>\user.config`
 - 键：`sendText`（发送框内容）、`clcInterval`（循环周期）、`clcSendText`（循环发送表内容，多行用 `|` 拼接）、`conditionSendText`（条件发送表，`如收到|则发送` 依次用 `|` 拼接）
 - 因路径哈希取自 exe 完整路径，换目录或改名会生成一份新配置（与原程序行为一致）。
-- 删除 `%LOCALAPPDATA%\五味子串口调试助手3` 目录即恢复默认。
+- 删除 `%LOCALAPPDATA%\五味子串口调试助手` 目录即恢复默认。
 
 实现见 `Properties\UserConfig.cs`（自己读写同一格式的 XML，不依赖 `exe.config`，保证仍是单文件 exe）。
 
