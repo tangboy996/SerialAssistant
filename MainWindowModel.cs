@@ -689,7 +689,8 @@ namespace SerialAssistant
         private void addClcSend()
         {
             clcSendDataClass item = new clcSendDataClass();
-            item.enable = false;
+            // 循环发送开启后已禁止点“添加”，新行不会再在循环运行中被勾上，恢复默认勾选（与源码一致）
+            item.enable = true;
             item.content = "";
             list_clcSend.Add(item);
         }
@@ -697,7 +698,8 @@ namespace SerialAssistant
         private void addConditionSend()
         {
             conditionSendDataClass item = new conditionSendDataClass();
-            item.enable = false;
+            // 条件发送开启后已禁止点“添加”，新行不会再在条件运行中被勾上，恢复默认勾选（与源码一致）
+            item.enable = true;
             item.reciveText = "";
             item.sendText = "";
             list_conditionSend.Add(item);
