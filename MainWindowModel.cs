@@ -530,17 +530,111 @@ namespace SerialAssistant
             return sb.ToString().ToLowerInvariant();
         }
 
+        // ------------------- 数据区入库（攒批 + 节流滚动） -------------------
+
+        /// <summary>待入表缓冲：接收线程随时写入，UI 定时器批量入库，避免每行一次布局失效。</summary>
+        private readonly System.Collections.Generic.List<OneSerialDataClass> pendingRows = new System.Collections.Generic.List<OneSerialDataClass>();
+        private readonly object pendingLock = new object();
+        private System.Windows.Threading.DispatcherTimer flushTimer;
+
+        /// <summary>超过此行数丢弃最早的行，防止长时间收发内存无上限（导出/转存按当前剩余数据走）。</summary>
+        private const int maxRows = 20000;
+
         public void addRow(OneSerialDataClass row)
         {
-            Dispatcher dispatcher = mainWindow != null ? mainWindow.Dispatcher : Dispatcher.CurrentDispatcher;
-            // 与源码一致用 Normal：Background 会让取消勾选前排队的数据行在停止后慢慢渗出，看起来像还在发送
-            dispatcher.BeginInvoke(new Action(() =>
+            // 高频收发：先攒批，50ms 定时器统一入表。逐行 BeginInvoke 会让 UI 线程每秒失效布局上百次。
+            lock (pendingLock)
             {
-                list_allData.Add(row);
-                // 实时转存：每入库一条就写一条（txt/csv 直接追加，xlsx 由后台定时刷新）
-                if (reciveSaver != null) reciveSaver.Append(row);
-                reflushDataView();
-            }), DispatcherPriority.Normal);
+                pendingRows.Add(row);
+                if (flushTimer == null && mainWindow != null)
+                {
+                    flushTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background, mainWindow.Dispatcher)
+                    {
+                        Interval = TimeSpan.FromMilliseconds(50)
+                    };
+                    flushTimer.Tick += (s, e) => flushPendingRows();
+                    flushTimer.Start();
+                }
+            }
+
+            // 实时转存：每收一条立即落盘（txt/csv 直接追加，xlsx 由后台定时刷新），不经过攒批
+            var saver = reciveSaver;
+            if (saver != null) saver.Append(row);
+        }
+
+        /// <summary>把缓冲的行批量入表并按需滚动。只在 UI 线程调用。</summary>
+        private void flushPendingRows()
+        {
+            System.Collections.Generic.List<OneSerialDataClass> batch;
+            lock (pendingLock)
+            {
+                if (pendingRows.Count == 0) return;
+                batch = new System.Collections.Generic.List<OneSerialDataClass>(pendingRows);
+                pendingRows.Clear();
+            }
+
+            // 过滤开启时必须逐行走视图过滤；此时也照常加入集合，由 CollectionView 过滤显示
+            bool added = false;
+            foreach (var r in batch)
+            {
+                list_allData.Add(r);
+                added = true;
+            }
+
+            // 行数上限：丢弃最早的数据行，保持内存有界
+            int overflow = list_allData.Count - maxRows;
+            if (overflow > 0)
+            {
+                for (int i = 0; i < overflow; i++) list_allData.RemoveAt(0);
+            }
+
+            if (added) scrollReciveToEnd();
+        }
+
+        /// <summary>
+        /// 节流滚动：50ms 最多滚一次；且只在“当前已贴着底部”时才自动跟随，
+        /// 用户向上翻历史时不被强行拽回最后一行。
+        /// </summary>
+        private DateTime lastAutoScroll = DateTime.MinValue;
+        private void scrollReciveToEnd()
+        {
+            if (mainWindow == null || isPauseDisplay) return;
+            DataGrid grid = mainWindow.dataGrid_recive;
+            if (grid == null || list_allData.Count == 0) return;
+
+            // 贴底检测：滚动位置接近最大值（留 2px 容差）才跟随
+            var sv = FindScrollViewer(grid);
+            bool atBottom = sv == null || (sv.ExtentHeight - sv.ViewportHeight - sv.VerticalOffset) < 2.0;
+            if (!atBottom) return;
+
+            // 非虚拟化或低频场景下保持原行为；虚拟化+高频时 50ms 一次足矣
+            if ((DateTime.Now - lastAutoScroll).TotalMilliseconds < 50) return;
+            lastAutoScroll = DateTime.Now;
+            try
+            {
+                OneSerialDataClass last = list_allData[list_allData.Count - 1];
+                grid.ScrollIntoView(last);
+            }
+            catch (Exception) { }
+        }
+
+        private ScrollViewer cachedReciveScroll;
+        private ScrollViewer FindScrollViewer(DataGrid grid)
+        {
+            if (cachedReciveScroll != null) return cachedReciveScroll;
+            ScrollViewer result = null;
+            Action<System.Windows.DependencyObject> walk = null;
+            walk = d =>
+            {
+                if (result != null) return;
+                var s = d as ScrollViewer;
+                if (s != null) { result = s; return; }
+                int n = VisualTreeHelper.GetChildrenCount(d);
+                for (int i = 0; i < n; i++) walk(VisualTreeHelper.GetChild(d, i));
+            };
+            walk(grid);
+            cachedReciveScroll = result;
+            return result;
         }
 
         /// <summary>接收区内容实时转存器；为 null 表示当前未转存。</summary>
@@ -1220,6 +1314,8 @@ namespace SerialAssistant
 
         public void clearRecive()
         {
+            // 清掉攒批缓冲，避免清空后缓冲里的旧行又渗回来
+            lock (pendingLock) pendingRows.Clear();
             list_allData.Clear();
         }
 

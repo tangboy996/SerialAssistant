@@ -37,6 +37,11 @@
             <Setter Property="HorizontalGridLinesBrush" Value="#FFD5DFE5" />
             <Setter Property="VerticalGridLinesBrush" Value="#FFD5DFE5" />
         </Style>
+        <!-- 接收区专用样式：高频收发下必须虚拟化，否则所有行都是真实控件，行数上千后 UI 线程被布局拖死 -->
+        <Style x:Key="reciveDataGridStyle" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+            <Setter Property="EnableRowVirtualization" Value="True" />
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        </Style>
         <Style x:Key="dataGridTextBlock" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -172,7 +177,7 @@
                                 </TextBlock>
                             </Grid>
                         </DockPanel>
-                        <DataGrid x:Name="dataGrid_recive" ItemsSource="{Binding list_allData}" PreviewMouseLeftButtonDown="gridCellClickDeselect">
+                        <DataGrid x:Name="dataGrid_recive" ItemsSource="{Binding list_allData}" Style="{StaticResource reciveDataGridStyle}" PreviewMouseLeftButtonDown="gridCellClickDeselect">
                             <DataGrid.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem x:Name="menu_saveFile" Header="接收区内容转存到文件" Click="menu_saveFile_Click" />
