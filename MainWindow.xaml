@@ -9,9 +9,11 @@
         Closing="WindowViewBase_Closing">
     <Window.CommandBindings>
         <CommandBinding Command="ApplicationCommands.Save" Executed="saveAll_Executed" />
+        <CommandBinding Command="{x:Static local:MainWindow.reciveTransferCommand}" Executed="reciveTransfer_Executed" />
     </Window.CommandBindings>
     <Window.InputBindings>
         <KeyBinding Command="ApplicationCommands.Save" Gesture="Ctrl+S" />
+        <KeyBinding Command="{x:Static local:MainWindow.reciveTransferCommand}" Gesture="Ctrl+R" />
     </Window.InputBindings>
     <Window.Resources>
         <local:InvertConverter x:Key="InvertConverter" />
