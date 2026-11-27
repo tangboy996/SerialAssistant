@@ -109,15 +109,16 @@ namespace SerialAssistant
 
         // ---------------- 报文转存文件：右键菜单 + Ctrl+S ----------------
 
-        private void menu_saveTxt_Click(object sender, RoutedEventArgs e) { saveReciveFile(0); }
-        private void menu_saveCsv_Click(object sender, RoutedEventArgs e) { saveReciveFile(1); }
-        private void menu_saveXlsx_Click(object sender, RoutedEventArgs e) { saveReciveFile(2); }
+        private void menu_saveFile_Click(object sender, RoutedEventArgs e) { saveReciveFile(); }
 
-        // Ctrl+S：弹出保存对话框（默认 txt）
-        private void saveAll_Executed(object sender, ExecutedRoutedEventArgs e) { saveReciveFile(0, true); }
+        // Ctrl+S 走同一个入口
+        private void saveAll_Executed(object sender, ExecutedRoutedEventArgs e) { saveReciveFile(); }
 
-        /// <summary>转存数据区内容：0=txt，1=csv，2=xlsx。askFormat 为 true 时对话框提供全部格式供选择。</summary>
-        private void saveReciveFile(int kind, bool askFormat = false)
+        /// <summary>
+        /// 弹出“接收区显示内容另存为...”对话框：保存位置、文件名、格式全部由用户自己选。
+        /// 用 WinForms 的 SaveFileDialog 并关掉 AutoUpgradeEnabled，得到与原版一致的经典外观。
+        /// </summary>
+        private void saveReciveFile()
         {
             if (ViewModel == null) return;
             if (ViewModel.list_allData.Count == 0)
@@ -126,56 +127,58 @@ namespace SerialAssistant
                 return;
             }
 
-            string[] exts = { "txt", "csv", "xlsx" };
-            string[] names = { "文本文件 (*.txt)|*.txt", "CSV 表格 (*.csv)|*.csv", "Excel 工作簿 (*.xlsx)|*.xlsx" };
-            string[] tips = { "TXT 文本", "CSV 表格", "Excel 工作簿" };
-
-            var dlg = new Microsoft.Win32.SaveFileDialog();
-            dlg.FileName = "串口数据_" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            if (askFormat)
-            {
-                dlg.Filter = string.Join("|", names);
-                dlg.FilterIndex = 1;
-            }
-            else
-            {
-                dlg.Filter = names[kind];
-                dlg.FilterIndex = 1;
-            }
-            dlg.DefaultExt = exts[kind];
+            var dlg = new System.Windows.Forms.SaveFileDialog();
+            dlg.Title = "接收区显示内容另存为...";
+            dlg.Filter = "文本文件 (*.txt)|*.txt|CSV 表格 (*.csv)|*.csv|Excel 工作簿 (*.xlsx)|*.xlsx";
+            dlg.FilterIndex = 1;
+            dlg.FileName = "接收区数据_" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            dlg.DefaultExt = "txt";
             dlg.AddExtension = true;
-            dlg.Title = "转存为" + tips[kind];
+            dlg.RestoreDirectory = true;
+            dlg.AutoUpgradeEnabled = false; // 经典老式外观，与原版一致
+            dlg.ShowHelp = false;
 
-            if (dlg.ShowDialog(this) != true) return;
+            if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
 
-            int finalKind = kind;
-            if (askFormat)
-            {
-                // 以实际文件名扩展名优先，避免 Filter 与实际写出的格式不一致
-                string ext = (Path.GetExtension(dlg.FileName) ?? "").Trim('.').ToLower();
-                finalKind = ext == "csv" ? 1 : ext == "xlsx" ? 2 : 0;
-            }
+            // 格式以用户实际选定的类型为准（保存类型下拉），扩展名已由对话框补全
+            int kind = resolveSaveKind(dlg.FileName, dlg.FilterIndex);
             try
             {
-                switch (finalKind)
-                {
-                    case 1:
-                        // UTF-8 BOM，Excel 打开中文表头不乱码
-                        File.WriteAllText(dlg.FileName, ViewModel.buildCsv(), new UTF8Encoding(true));
-                        break;
-                    case 2:
-                        XlsxWriter.Write(dlg.FileName, ViewModel.buildXlsxRows());
-                        break;
-                    default:
-                        File.WriteAllText(dlg.FileName, ViewModel.buildTxtLog(), new UTF8Encoding(false));
-                        break;
-                }
+                writeReciveFile(dlg.FileName, kind);
                 MessageBox.Show("已保存 " + ViewModel.list_allData.Count + " 行到：\r\n" + dlg.FileName,
                     "转存文件", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
                 MessageBox.Show("保存失败：" + ex.Message, "转存文件", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>按扩展名判定写出格式（0=txt，1=csv，2=xlsx），扩展名缺失时退回保存类型下拉的序号。</summary>
+        private static int resolveSaveKind(string fileName, int filterIndex)
+        {
+            string ext = (Path.GetExtension(fileName) ?? "").Trim('.').ToLower();
+            if (ext == "csv") return 1;
+            if (ext == "xlsx") return 2;
+            if (ext == "txt") return 0;
+            return Math.Max(0, Math.Min(2, filterIndex - 1));
+        }
+
+        /// <summary>按格式写出数据区内容：0=txt，1=csv，2=xlsx。</summary>
+        private void writeReciveFile(string fileName, int kind)
+        {
+            switch (kind)
+            {
+                case 1:
+                    // UTF-8 BOM，Excel 打开中文表头不乱码
+                    File.WriteAllText(fileName, ViewModel.buildCsv(), new UTF8Encoding(true));
+                    break;
+                case 2:
+                    XlsxWriter.Write(fileName, ViewModel.buildXlsxRows());
+                    break;
+                default:
+                    File.WriteAllText(fileName, ViewModel.buildTxtLog(), new UTF8Encoding(false));
+                    break;
             }
         }
 

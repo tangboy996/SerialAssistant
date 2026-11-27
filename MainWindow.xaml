@@ -164,9 +164,7 @@
                         <DataGrid x:Name="dataGrid_recive" ItemsSource="{Binding list_allData}" PreviewMouseLeftButtonDown="gridCellClickDeselect">
                             <DataGrid.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem Header="转存为文本 (*.txt)" Click="menu_saveTxt_Click" />
-                                    <MenuItem Header="转存为 CSV (*.csv)" Click="menu_saveCsv_Click" />
-                                    <MenuItem Header="转存为 Excel (*.xlsx)" Click="menu_saveXlsx_Click" />
+                                    <MenuItem Header="接收区显示内容另存为..." Click="menu_saveFile_Click" />
                                     <Separator />
                                     <MenuItem Header="复制所有" Click="btn_copy_Click" />
                                 </ContextMenu>
