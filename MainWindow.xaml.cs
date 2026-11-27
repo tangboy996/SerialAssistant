@@ -131,7 +131,8 @@ namespace SerialAssistant
             dlg.Title = "接收区显示内容另存为...";
             dlg.Filter = "文本文件 (*.txt)|*.txt|CSV 表格 (*.csv)|*.csv|Excel 工作簿 (*.xlsx)|*.xlsx";
             dlg.FilterIndex = 1;
-            dlg.FileName = "接收区数据_" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            //dlg.FileName = "接收区数据_" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            dlg.FileName = DateTime.Now.ToString("yyyyMMdd_HHmmss");
             dlg.DefaultExt = "txt";
             dlg.AddExtension = true;
             dlg.RestoreDirectory = true;
