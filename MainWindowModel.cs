@@ -1200,7 +1200,8 @@ namespace SerialAssistant
             foreach (OneSerialDataClass row in list_allData)
             {
                 if (i > 0) sb.Append("\r\n");
-                sb.Append(row.inOrOut).Append("  ").Append(row.buildTime).Append("  ");
+                // IN/OUT 定宽补齐，保证时间戳和数据列在 txt 中纵向对齐（时间戳为固定 23 字符）
+                sb.Append(row.inOrOut.PadRight(3)).Append("  ").Append(row.buildTime).Append("  ");
                 sb.Append(isDisplayHex ? row.hexData : row.asciiData);
                 i++;
             }
