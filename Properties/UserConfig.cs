@@ -20,7 +20,7 @@ namespace SerialAssistant.Properties
 
         private const string Base32Alphabet = "abcdefghijklmnopqrstuvwxyz234567";
 
-        private static readonly string[] Keys = { "sendText", "clcInterval", "clcSendText", "clcSendEnable", "conditionSendText", "conditionSendEnable" };
+        private static readonly string[] Keys = { "sendText", "clcInterval", "clcSendText", "clcSendEnable", "conditionSendText", "conditionSendEnable", "isShowTimeWithDate" };
 
         /// <summary>产品名，取 AssemblyProduct（原程序即“五味子串口调试助手”）。</summary>
         private static string GetProductName()

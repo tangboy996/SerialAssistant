@@ -11,14 +11,17 @@
         <CommandBinding Command="ApplicationCommands.Save" Executed="saveAll_Executed" />
         <CommandBinding Command="{x:Static local:MainWindow.reciveTransferCommand}" Executed="reciveTransfer_Executed" />
         <CommandBinding Command="{x:Static local:MainWindow.recivePauseCommand}" Executed="recivePause_Executed" />
+        <CommandBinding Command="{x:Static local:MainWindow.toggleTimeDateCommand}" Executed="toggleTimeDate_Executed" />
     </Window.CommandBindings>
     <Window.InputBindings>
         <KeyBinding Command="ApplicationCommands.Save" Gesture="Ctrl+S" />
         <KeyBinding Command="{x:Static local:MainWindow.reciveTransferCommand}" Gesture="Ctrl+R" />
         <KeyBinding Command="{x:Static local:MainWindow.recivePauseCommand}" Gesture="Ctrl+Z" />
+        <KeyBinding Command="{x:Static local:MainWindow.toggleTimeDateCommand}" Gesture="Ctrl+T" />
     </Window.InputBindings>
     <Window.Resources>
         <local:InvertConverter x:Key="InvertConverter" />
+        <local:TimeDisplayConverter x:Key="TimeDisplayConverter" />
         <Style TargetType="DataGrid">
             <Setter Property="BorderBrush" Value="#FFD5DFE5" />
             <Setter Property="Margin" Value="-5,-5,-5,-5" />
@@ -175,6 +178,8 @@
                                     <MenuItem x:Name="menu_saveFile" Header="接收区内容转存到文件" Click="menu_saveFile_Click" />
                                     <MenuItem x:Name="menu_pauseFile" Header="暂停转存（Ctrl+Z）" Click="menu_pauseFile_Click" Visibility="Collapsed" />
                                     <MenuItem Header="保存数据区内容到文件" Click="menu_saveData_Click" />
+                                    <MenuItem x:Name="menu_showTimeDate" Header="时间列显示年月日  Ctrl+T" IsCheckable="True"
+                                              IsChecked="{Binding isShowTimeWithDate, Mode=TwoWay}" />
                                     <Separator />
                                     <MenuItem Header="复制所有" Click="btn_copy_Click" />
                                 </ContextMenu>
@@ -200,7 +205,15 @@
                             </DataGrid.CellStyle>
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="IN/OUT" Width="55" Binding="{Binding inOrOut, Mode=OneWay}" />
-                                <DataGridTextColumn Header="时间" Width="160" Binding="{Binding buildTime, Mode=OneWay}" />
+                                <DataGridTextColumn Header="时间" Width="Auto">
+                                <!-- 时间列显示：开关控制是否带年月日，原始 buildTime 不变（导出仍写完整时间） -->
+                                <DataGridTextColumn.Binding>
+                                    <MultiBinding Converter="{StaticResource TimeDisplayConverter}">
+                                        <Binding Path="buildTime" Mode="OneWay" />
+                                        <Binding Path="DataContext.isShowTimeWithDate" RelativeSource="{RelativeSource AncestorType=Window}" Mode="OneWay" />
+                                    </MultiBinding>
+                                </DataGridTextColumn.Binding>
+                            </DataGridTextColumn>
                                 <DataGridTemplateColumn Header="HEX数据" Width="4*">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>

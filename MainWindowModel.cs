@@ -183,6 +183,14 @@ namespace SerialAssistant
             set { SetField(ref _isDisplayAscii, value); }
         }
 
+        /// <summary>时间列是否显示年月日（关闭时只显示时分秒，数据本身不受影响）。</summary>
+        private bool _isShowTimeWithDate = true;
+        public bool isShowTimeWithDate
+        {
+            get { return _isShowTimeWithDate; }
+            set { SetField(ref _isShowTimeWithDate, value); }
+        }
+
         private int _sendMessageNum = 0;
         public int sendMessageNum
         {
@@ -1103,6 +1111,10 @@ namespace SerialAssistant
                 string interval = Get(config, "clcInterval");
                 clcInterval = string.IsNullOrEmpty(interval) ? "0" : interval;
 
+                // 时间列是否显示年月日：缺省（旧配置）时为 true，保持原有显示
+                string showDate = Get(config, "isShowTimeWithDate");
+                if (showDate != null) isShowTimeWithDate = showDate == "1";
+
                 string clc = Get(config, "clcSendText");
                 if (!string.IsNullOrEmpty(clc))
                 {
@@ -1158,6 +1170,7 @@ namespace SerialAssistant
 
                 config["sendText"] = sendText ?? "";
                 config["clcInterval"] = clcInterval ?? "0";
+                config["isShowTimeWithDate"] = isShowTimeWithDate ? "1" : "0";
 
                 StringBuilder clc = new StringBuilder();
                 StringBuilder clcEnable = new StringBuilder();

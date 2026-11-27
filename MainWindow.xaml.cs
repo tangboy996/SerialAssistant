@@ -20,6 +20,9 @@ namespace SerialAssistant
         public static readonly RoutedUICommand recivePauseCommand =
             new RoutedUICommand("暂停/继续转存", "RecivePause", typeof(MainWindow));
 
+        public static readonly RoutedUICommand toggleTimeDateCommand =
+            new RoutedUICommand("时间列显示年月日开关", "ToggleTimeDate", typeof(MainWindow));
+
         public MainWindowModel ViewModel { get; set; }
 
         public MainWindow()
@@ -33,6 +36,40 @@ namespace SerialAssistant
             DataContext = ViewModel;
 
             display_dataGridCol(null, null);
+
+            // 时间列宽度需要随“是否显示年月日”变化；Auto 列宽在数据追加后不会重算（WPF 行为），故显式给宽度。
+            ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+            adjustTimeColumnWidth();
+        }
+
+        private void ViewModel_PropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e != null && e.PropertyName == "isShowTimeWithDate") adjustTimeColumnWidth();
+        }
+
+        /// <summary>按当前显示格式（带/不带年月日）算出时间列应有的宽度：单元格边框 + 内容留白 + 少量余量。</summary>
+        private void adjustTimeColumnWidth()
+        {
+            if (dataGrid_recive == null || dataGrid_recive.Columns.Count < 2) return;
+            if (ViewModel == null) return;
+
+            // 用真实可能出现的两种最长文本做测量基准，保证不会被截断
+            string sample = ViewModel.isShowTimeWithDate ? "2026-11-27 17:04:59.520" : "17:04:59.520";
+
+            TextBlock probe = new TextBlock
+            {
+                FontFamily = dataGrid_recive.FontFamily,
+                FontSize = dataGrid_recive.FontSize,
+                FontStyle = dataGrid_recive.FontStyle,
+                FontWeight = dataGrid_recive.FontWeight,
+                FontStretch = dataGrid_recive.FontStretch,
+                Text = sample
+            };
+            probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double textWidth = probe.DesiredSize.Width;
+
+            // 单元格 1px 边框 + 默认内容留白（约 2px），再加 4px 余量防止字体舍入导致肉眼截断
+            dataGrid_recive.Columns[1].Width = new DataGridLength(Math.Ceiling(textWidth) + 7);
         }
 
         private void ComboBox_MouseEnter(object sender, MouseEventArgs e)
@@ -130,6 +167,13 @@ namespace SerialAssistant
 
         // Ctrl+Z：暂停/继续转存
         private void recivePause_Executed(object sender, ExecutedRoutedEventArgs e) { togglePauseReciveSaving(); }
+
+        // Ctrl+T：时间列显示年月日开关（与右键菜单勾选项同一个属性）
+        private void toggleTimeDate_Executed(object sender, ExecutedRoutedEventArgs e)
+        {
+            if (ViewModel == null) return;
+            ViewModel.isShowTimeWithDate = !ViewModel.isShowTimeWithDate;
+        }
 
         private void menu_pauseFile_Click(object sender, RoutedEventArgs e) { togglePauseReciveSaving(); }
 
