@@ -383,7 +383,8 @@ namespace SerialAssistant
                     (Parity)Enum.Parse(typeof(Parity), verfyBits),
                     dataBits,
                     (StopBits)stopBits);
-                serialPort.ReadTimeout = 1000;
+                // 与原程序一致：17ms 读超时，用“读超时”判定一条报文的结束（4800bps 下一个字节约 2ms）
+                serialPort.ReadTimeout = 17;
                 serialPort.WriteTimeout = 1000;
                 serialPort.Open();
             }
@@ -404,7 +405,7 @@ namespace SerialAssistant
             stopThread = false;
             Thread t = new Thread(reciveThread);
             t.IsBackground = true;
-            t.Start();
+            t.Start(serialPort);
         }
 
         private void closeComm()
@@ -433,30 +434,42 @@ namespace SerialAssistant
 
         // ------------------- 接收 -------------------
 
+        /// <summary>
+        /// 接收线程：与原程序一致——先阻塞读，把一次“连续到达”的字节全部攒起来，读到超时（帧间隔）才作为一帧入库。
+        /// 不能按 BytesToRead 一次一读，否则 4800bps 下一条报文会被拆成好几行碎片。
+        /// </summary>
         public void reciveThread(object obj)
         {
-            while (!stopThread && commIsOpen)
+            // 传入本线程负责的端口实例：关闭/重开后端口对象会换掉，旧线程据此自然退出，避免两个线程抢读同一个端口
+            SerialPort ownPort = obj as SerialPort;
+            while (!stopThread && commIsOpen && serialPort == ownPort)
             {
+                SerialPort sp = serialPort;
+                if (sp == null) break;
+
+                byte[] buffer = new byte[1024];
+                int num = 0;
                 try
                 {
-                    SerialPort sp = serialPort;
-                    if (sp == null) break;
-                    int n = sp.BytesToRead;
-                    if (n > 0)
+                    int got;
+                    while (num < buffer.Length && (got = sp.Read(buffer, num, buffer.Length - num)) != 0)
                     {
-                        byte[] buffer = new byte[n];
-                        int read = sp.Read(buffer, 0, n);
-                        if (read > 0) onRecive(buffer, read);
+                        num += got;
                     }
-                    else
-                    {
-                        Thread.Sleep(5);
-                    }
+                }
+                catch (TimeoutException)
+                {
+                    // 读超时＝这一帧字节之间的间隔到了（原程序 ReadTimeout=17ms），按一次接收结束处理
                 }
                 catch (Exception)
                 {
+                    if (!commIsOpen) break;
                     Thread.Sleep(30);
                 }
+
+                if (num > 0) onRecive(buffer, num);
+
+                Thread.Sleep(10);
             }
         }
 
