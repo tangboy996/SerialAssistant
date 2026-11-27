@@ -177,7 +177,7 @@
                             </DataGrid.CellStyle>
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="IN/OUT" Width="55" Binding="{Binding inOrOut, Mode=OneWay}" />
-                                <DataGridTextColumn Header="时间" Width="100" Binding="{Binding buildTime, Mode=OneWay}" />
+                                <DataGridTextColumn Header="时间" Width="160" Binding="{Binding buildTime, Mode=OneWay}" />
                                 <DataGridTemplateColumn Header="HEX数据" Width="4*">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>

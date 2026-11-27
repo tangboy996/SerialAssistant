@@ -459,7 +459,7 @@ namespace SerialAssistant
             // 与源码一致：暂停显示不丢数据，接收行照常入表，只由 reflushDataView 跳过自动滚动
             OneSerialDataClass row = new OneSerialDataClass();
             row.inOrOut = "IN";
-            row.buildTime = DateTime.Now.ToString("HH:mm:ss.fff");
+            row.buildTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff");
             row.hexData = toHexString(data);
             row.asciiData = toAsciiString(data);
 
@@ -679,7 +679,7 @@ namespace SerialAssistant
 
             OneSerialDataClass row = new OneSerialDataClass();
             row.inOrOut = "OUT";
-            row.buildTime = DateTime.Now.ToString("HH:mm:ss.fff");
+            row.buildTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff");
             row.hexData = toHexString(all);
             row.asciiData = toAsciiString(all);
             addRow(row);
