@@ -223,6 +223,61 @@ namespace SerialAssistant
             return Math.Max(0, Math.Min(2, filterIndex - 1));
         }
 
+        // ---------------- 保存数据区内容到文件（一次性导出） ----------------
+
+        private void menu_saveData_Click(object sender, RoutedEventArgs e) { saveDataOnce(); }
+
+        /// <summary>
+        /// 把数据区当前内容一次性写入文件（与实时转存互不影响）。
+        /// 同样弹出经典另存为窗口，位置/文件名/格式由用户自选。
+        /// </summary>
+        private void saveDataOnce()
+        {
+            if (ViewModel == null) return;
+            if (ViewModel.list_allData.Count == 0)
+            {
+                MessageBox.Show("数据区还没有数据，无需保存。", "保存数据", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var dlg = new System.Windows.Forms.SaveFileDialog();
+            dlg.Title = "接收区显示内容另存为...";
+            dlg.Filter = "文本文件 (*.txt)|*.txt|CSV 表格 (*.csv)|*.csv|Excel 工作簿 (*.xlsx)|*.xlsx";
+            dlg.FilterIndex = 1;
+            dlg.FileName = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            dlg.DefaultExt = "txt";
+            dlg.AddExtension = true;
+            dlg.RestoreDirectory = true;
+            dlg.AutoUpgradeEnabled = false; // 经典老式外观，与原版一致
+            dlg.ShowHelp = false;
+
+            if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+
+            int kind = resolveSaveKind(dlg.FileName, dlg.FilterIndex);
+            try
+            {
+                switch (kind)
+                {
+                    case 1:
+                        // UTF-8 BOM，Excel 打开中文表头不乱码
+                        File.WriteAllText(dlg.FileName, ViewModel.buildCsv(), new UTF8Encoding(true));
+                        break;
+                    case 2:
+                        XlsxWriter.Write(dlg.FileName, ViewModel.buildXlsxRows());
+                        break;
+                    default:
+                        File.WriteAllText(dlg.FileName, ViewModel.buildTxtLog(), new UTF8Encoding(false));
+                        break;
+                }
+                MessageBox.Show("已保存 " + ViewModel.list_allData.Count + " 行到：\r\n" + dlg.FileName,
+                    "保存数据", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("保存失败：" + ex.Message, "保存数据", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
         private void btn_stopRecive_Click(object sender, RoutedEventArgs e)
         {
             if (ViewModel == null) return;

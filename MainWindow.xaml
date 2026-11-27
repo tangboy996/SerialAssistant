@@ -165,6 +165,7 @@
                             <DataGrid.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem x:Name="menu_saveFile" Header="接收区内容转存到文件..." Click="menu_saveFile_Click" />
+                                    <MenuItem Header="保存数据区内容到文件..." Click="menu_saveData_Click" />
                                     <Separator />
                                     <MenuItem Header="复制所有" Click="btn_copy_Click" />
                                 </ContextMenu>
