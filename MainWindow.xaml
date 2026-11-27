@@ -61,6 +61,10 @@
                             </Button>
                         </UniformGrid>
                         <UniformGrid Rows="5" Columns="2">
+                            <!-- 串口打开时禁止改动端口/波特率/数据位/校验/停止位（与原程序一致） -->
+                            <UniformGrid.IsEnabled>
+                                <Binding Converter="{StaticResource InvertConverter}" Path="commIsOpen" />
+                            </UniformGrid.IsEnabled>
                             <TextBlock Text="端   口：" HorizontalAlignment="Right" VerticalAlignment="Center" />
                             <ComboBox Margin="2,2,2,2" ItemsSource="{Binding commPortArr}" SelectedItem="{Binding commPort}" MouseEnter="ComboBox_MouseEnter" />
                             <TextBlock Text="波特率：" HorizontalAlignment="Right" VerticalAlignment="Center" />
