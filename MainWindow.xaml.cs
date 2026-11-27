@@ -114,12 +114,12 @@ namespace SerialAssistant
             catch (Exception) { }
         }
 
-        // ---------------- 接收区内容实时转存：右键菜单 + Ctrl+S ----------------
+        // ---------------- 接收区内容实时转存：右键菜单开关 ----------------
 
         private void menu_saveFile_Click(object sender, RoutedEventArgs e) { toggleReciveSaving(); }
 
-        // Ctrl+S 走同一个入口：开始 / 停止转存
-        private void saveAll_Executed(object sender, ExecutedRoutedEventArgs e) { toggleReciveSaving(); }
+        // Ctrl+S 走一次性保存（数据区当前内容 → 文件）
+        private void saveAll_Executed(object sender, ExecutedRoutedEventArgs e) { saveDataOnce(); }
 
         /// <summary>
         /// 转存开关：未转存时弹出“接收区显示内容另存为...”让用户选位置/文件名/格式，确认后开始实时写入；
@@ -195,7 +195,7 @@ namespace SerialAssistant
             menu_saveFile.Header = "停止转存（" + Path.GetFileName(dlg.FileName) + "）";
             MessageBox.Show("已开始实时转存到：\r\n" + dlg.FileName
                 + "\r\n\r\n接收区已有的 " + prefill + " 条已写入，之后每收到一条都会追加。"
-                + "\r\n再次点击菜单项或按 Ctrl+S 可停止。", "转存文件", MessageBoxButton.OK, MessageBoxImage.Information);
+                + "\r\n再次点击该菜单项可停止转存。", "转存文件", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         /// <summary>停止实时转存并关闭文件。</summary>
