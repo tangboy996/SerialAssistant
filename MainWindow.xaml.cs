@@ -439,6 +439,8 @@ namespace SerialAssistant
             if (ViewModel == null) return;
             ViewModel.isPauseDisplay = !ViewModel.isPauseDisplay;
             btn_stopRecive.Content = ViewModel.isPauseDisplay ? "继续显示" : "暂停显示";
+            // 暂停期间视图停在原地，恢复时强制跳回最新行，否则贴底检测判为“未贴底”不再跟随
+            if (!ViewModel.isPauseDisplay) ViewModel.forceScrollReciveToEnd();
         }
 
         /// <summary>

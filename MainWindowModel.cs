@@ -637,6 +637,22 @@ namespace SerialAssistant
             return result;
         }
 
+        /// <summary>
+        /// 强制滚动到最新行，绕过贴底检测（暂停显示期间视图停在原地，恢复显示时
+        /// 已不贴底，若仍走常规跟随判定就永远追不回最新行）。
+        /// </summary>
+        public void forceScrollReciveToEnd()
+        {
+            if (mainWindow == null || list_allData.Count == 0) return;
+            lastAutoScroll = DateTime.MinValue; // 重置节流，允许立即滚
+            try
+            {
+                OneSerialDataClass last = list_allData[list_allData.Count - 1];
+                mainWindow.dataGrid_recive.ScrollIntoView(last);
+            }
+            catch (Exception) { }
+        }
+
         /// <summary>接收区内容实时转存器；为 null 表示当前未转存。</summary>
         public ReciveFileSaver reciveSaver { get; set; }
 
