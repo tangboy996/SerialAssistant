@@ -36,6 +36,65 @@
             <Setter Property="RowHeaderWidth" Value="0" />
             <Setter Property="HorizontalGridLinesBrush" Value="#FFD5DFE5" />
             <Setter Property="VerticalGridLinesBrush" Value="#FFD5DFE5" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        </Style>
+        <!-- 全局去掉键盘焦点虚线框（FocusVisualStyle 为空，各类型分别声明，隐式样式不会互相干扰） -->
+        <Style TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <!-- 主题在聚焦时会把模板内边框染成蓝色（样式设 BorderBrush 压不住），换一个不带聚焦变色的模板 -->
+            <Setter Property="BorderBrush" Value="#FFABADB3" />
+            <Setter Property="Padding" Value="2,1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Padding="{TemplateBinding Padding}"
+                                          HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}"
+                                          VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        </Style>
+        <Style TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        </Style>
+        <Style TargetType="MenuItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <!-- 主题会在单元格获得键盘焦点时描一圈黑边，换掉模板后不再有 -->
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+                            <ContentPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <!-- 主题样式里的焦点触发器仍会把边框设成黑色，这里显式改回透明 -->
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <!-- 接收区专用样式：高频收发下必须虚拟化，否则所有行都是真实控件，行数上千后 UI 线程被布局拖死 -->
         <Style x:Key="reciveDataGridStyle" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
@@ -111,13 +170,13 @@
                     <GroupBox Header="功能区" Margin="2,2,2,2" Grid.Row="0" Grid.Column="1">
                         <UniformGrid Rows="2" Columns="1">
                             <UniformGrid Rows="1" Columns="4">
-                                <CheckBox Content="显示HEX" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                <CheckBox Content="显示HEX" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}"
                                           IsChecked="{Binding isDisplayHex}" Checked="display_dataGridCol" Unchecked="display_dataGridCol" />
-                                <CheckBox Content="显示ASCII" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                <CheckBox Content="显示ASCII" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}"
                                           IsChecked="{Binding isDisplayAscii}" Checked="display_dataGridCol" Unchecked="display_dataGridCol" />
-                                <RadioButton Content="发送HEX" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                <RadioButton Content="发送HEX" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}"
                                              IsChecked="{Binding isSendHex}" />
-                                <RadioButton Content="发送ASCII" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                <RadioButton Content="发送ASCII" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}"
                                              IsChecked="{Binding isSendHex, Converter={StaticResource InvertConverter}}" />
                             </UniformGrid>
                             <UniformGrid Rows="1" Columns="3">
@@ -152,7 +211,7 @@
                 <GroupBox Header="数据区" Margin="2,2,2,2">
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top" Margin="0,5,15,10">
-                            <CheckBox Content="启用接收过滤    " VerticalAlignment="Center"
+                            <CheckBox Content="启用接收过滤    " VerticalAlignment="Center" FocusVisualStyle="{x:Null}"
                                       IsChecked="{Binding enableReciveFilter, Mode=OneWay}"
                                       Checked="reciveFilterChanged" Unchecked="reciveFilterChanged" />
                             <Grid ClipToBounds="True">
@@ -191,6 +250,7 @@
                             </DataGrid.ContextMenu>
                             <DataGrid.RowStyle>
                                 <Style TargetType="DataGridRow">
+                                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding inOrOut}" Value="IN">
                                             <Setter Property="Background" Value="#FF00B679" />
@@ -199,7 +259,7 @@
                                 </Style>
                             </DataGrid.RowStyle>
                             <DataGrid.CellStyle>
-                                <Style TargetType="DataGridCell">
+                                <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                                     <Style.Triggers>
                                         <Trigger Property="IsSelected" Value="True">
                                             <Setter Property="Background" Value="#FF90EE90" />
@@ -247,7 +307,7 @@
             <GroupBox Header="循环发送区">
                 <DockPanel>
                     <UniformGrid DockPanel.Dock="Top" Rows="1" Columns="2" Margin="0,5,20,10">
-                        <CheckBox x:Name="chk_enableClcSend" Content="开启循环发送" VerticalAlignment="Center"
+                        <CheckBox x:Name="chk_enableClcSend" Content="开启循环发送" VerticalAlignment="Center" FocusVisualStyle="{x:Null}"
                                   IsChecked="{Binding enableClcSend, Mode=OneWay}"
                                   Click="enableClcSend_Click"
                                   Checked="enableClcSend_CheckedChanged" Unchecked="enableClcSend_CheckedChanged" />
@@ -264,7 +324,7 @@
                               IsEnabled="{Binding enableClcSend, Converter={StaticResource InvertConverter}}"
                               PreviewMouseLeftButtonDown="gridCellClickDeselect">
                         <DataGrid.CellStyle>
-                            <Style TargetType="DataGridCell">
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                                 <Style.Triggers>
                                     <Trigger Property="IsSelected" Value="True">
                                         <Setter Property="Background" Value="#FF90EE90" />
@@ -277,7 +337,7 @@
                             <DataGridTemplateColumn Header="使能" Width="40">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <CheckBox IsChecked="{Binding enable, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        <CheckBox IsChecked="{Binding enable, Mode=OneWay}" FocusVisualStyle="{x:Null}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                   Checked="rowEnableChanged" Unchecked="rowEnableChanged" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -295,7 +355,7 @@
                             <DataGridTemplateColumn Width="40">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Button Tag="{Binding}" Margin="2,2,2,2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        <Button Tag="{Binding}" Margin="2,2,2,2" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}"
                                                 Click="delRow">删除</Button>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -307,7 +367,7 @@
             <GroupBox Header="条件发送区">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,5,20,10">
-                        <CheckBox x:Name="chk_enableConditionSend" Content="开启条件发送" VerticalAlignment="Center"
+                        <CheckBox x:Name="chk_enableConditionSend" Content="开启条件发送" VerticalAlignment="Center" FocusVisualStyle="{x:Null}"
                                   IsChecked="{Binding enableConditionSend, Mode=OneWay}"
                                   Checked="enableConditionSend_CheckedChanged" Unchecked="enableConditionSend_CheckedChanged" />
                         <Button x:Name="btn_addCondition" Content="添加" HorizontalAlignment="Right" Command="{Binding addConditionSendCommand}"
@@ -317,7 +377,7 @@
                               IsEnabled="{Binding enableConditionSend, Converter={StaticResource InvertConverter}}"
                               PreviewMouseLeftButtonDown="gridCellClickDeselect">
                         <DataGrid.CellStyle>
-                            <Style TargetType="DataGridCell">
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                                 <Style.Triggers>
                                     <Trigger Property="IsSelected" Value="True">
                                         <Setter Property="Background" Value="#FF90EE90" />
@@ -330,7 +390,7 @@
                             <DataGridTemplateColumn Header="使能" Width="40">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <CheckBox IsChecked="{Binding enable, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        <CheckBox IsChecked="{Binding enable, Mode=OneWay}" FocusVisualStyle="{x:Null}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                   Checked="rowEnableChanged" Unchecked="rowEnableChanged" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -364,7 +424,7 @@
                             <DataGridTemplateColumn Width="40">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Button HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Tag="{Binding}"
+                                        <Button HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Tag="{Binding}" FocusVisualStyle="{x:Null}"
                                                 HorizontalAlignment="Center" VerticalAlignment="Center" Click="delRow">删除</Button>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
