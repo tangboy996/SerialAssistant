@@ -568,8 +568,28 @@ namespace SerialAssistant
 
         private void reflushCheckText(object sender, SelectionChangedEventArgs e)
         {
-            if (ViewModel != null) ViewModel.reflushCheckText();
+            if (ViewModel == null) return;
+            ViewModel.reflushCheckText();
+
+            // 选中“自定义”时弹出参数设置窗口；窗口里点确定后按新参数重算校验值，点取消则沿用原参数。
+            CustomCheck cc = ViewModel.checkMethod as CustomCheck;
+            if (cc != null && !customCheckDialogOpen && IsLoaded)
+            {
+                customCheckDialogOpen = true;
+                try
+                {
+                    byte[] body = ViewModel.parseTextToBytes(ViewModel.sendText);
+                    if (CustomCheckDialog.Show(this, cc.p, body)) ViewModel.reflushCheckText();
+                }
+                finally
+                {
+                    customCheckDialogOpen = false;
+                }
+            }
         }
+
+        /// <summary>防止设置窗口里改下拉框时又弹一个窗口。</summary>
+        private bool customCheckDialogOpen;
 
         // 发送框 / 循环发送区 / 条件发送区的输入框统一自动排版：HEX 模式下只保留十六进制字符、小写转大写、每 2 位插一个空格。
         // 注意：整体给 Text 属性赋值会清空 TextBox 的撤销栈（Ctrl+Z 失效），所以这里一律走“替换选中文本”的文档编辑方式。

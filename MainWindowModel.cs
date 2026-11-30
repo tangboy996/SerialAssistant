@@ -33,6 +33,8 @@ namespace SerialAssistant
 
         public ObservableCollection<string> commPortArr { get; set; }
         public List<checkBase> checkArr { get; set; }
+        /// <summary>“自定义”校验方法的实例（参数在这里读写，并随配置保存）。</summary>
+        public CustomCheck customCheck { get; private set; }
         public List<int> bandRateArr { get; set; }
         public List<int> dataBitsArr { get; set; }
         public List<string> verfyBitsArr { get; set; }
@@ -69,6 +71,8 @@ namespace SerialAssistant
             checkArr.Add(new CRC16RTU());
             checkArr.Add(new CRC8());
             checkArr.Add(new TouchScreenCheck());   // 触摸屏：跳过 4 字节帧头后按 CRC16/MODBUS 计算
+            customCheck = new CustomCheck();        // 自定义：参数在界面里配置
+            checkArr.Add(customCheck);
             _checkMethod = checkArr[0];
 
             bandRateArr = new List<int> { 1000, 1200, 2400, 4800, 9600, 14400, 19200, 38400, 56000, 57600, 115200, 194000 };
@@ -1308,6 +1312,24 @@ namespace SerialAssistant
                         rowIndex++;
                     }
                 }
+
+                // 自定义校验参数
+                string cw = Get(config, "customCheckWidth");
+                if (!string.IsNullOrEmpty(cw)) customCheck.p.width = cw == "8" ? 8 : 16;
+                string cp = Get(config, "customCheckPoly");
+                if (!string.IsNullOrEmpty(cp)) customCheck.p.poly = Convert.ToInt32(cp, 16);
+                string ci = Get(config, "customCheckInit");
+                if (!string.IsNullOrEmpty(ci)) customCheck.p.init = Convert.ToInt32(ci, 16);
+                string cx = Get(config, "customCheckXorout");
+                if (!string.IsNullOrEmpty(cx)) customCheck.p.xorout = Convert.ToInt32(cx, 16);
+                string crIn = Get(config, "customCheckRefin");
+                if (!string.IsNullOrEmpty(crIn)) customCheck.p.refin = crIn == "1";
+                string crOut = Get(config, "customCheckRefout");
+                if (!string.IsNullOrEmpty(crOut)) customCheck.p.refout = crOut == "1";
+                string cs = Get(config, "customCheckSkip");
+                if (!string.IsNullOrEmpty(cs)) customCheck.p.skipBytes = int.Parse(cs);
+                string cbe = Get(config, "customCheckBigEndian");
+                if (!string.IsNullOrEmpty(cbe)) customCheck.p.bigEndian = cbe == "1";
             }
             catch (Exception) { }
         }
@@ -1353,6 +1375,16 @@ namespace SerialAssistant
                 }
                 config["conditionSendText"] = condition.ToString();
                 config["conditionSendEnable"] = conditionEnable.ToString();
+
+                // 自定义校验参数
+                config["customCheckWidth"] = customCheck.p.width == 8 ? "8" : "16";
+                config["customCheckPoly"] = customCheck.p.poly.ToString("X4");
+                config["customCheckInit"] = customCheck.p.init.ToString("X4");
+                config["customCheckXorout"] = customCheck.p.xorout.ToString("X4");
+                config["customCheckRefin"] = customCheck.p.refin ? "1" : "0";
+                config["customCheckRefout"] = customCheck.p.refout ? "1" : "0";
+                config["customCheckSkip"] = customCheck.p.skipBytes.ToString();
+                config["customCheckBigEndian"] = customCheck.p.bigEndian ? "1" : "0";
 
                 Properties.UserConfig.Save(config);
             }

@@ -177,6 +177,82 @@ namespace SerialAssistant
         }
     }
 
+    /// <summary>自定义校验的参数。</summary>
+    public class CustomCheckParams
+    {
+        public int width = 16;          // 校验宽度：8 或 16 位
+        public int poly = 0x8005;       // 多项式
+        public int init = 0xFFFF;       // 初值
+        public int xorout = 0x0000;     // 结果异或值
+        public bool refin = false;      // 输入反射
+        public bool refout = false;     // 输出反射
+        public int skipBytes = 4;       // 跳过开头的字节数
+        public bool bigEndian = false;  // false：低字节在前；true：高字节在前
+    }
+
+    /// <summary>自定义校验：按参数计算，界面里可随时调整。</summary>
+    public class CustomCheck : checkBase
+    {
+        public readonly CustomCheckParams p = new CustomCheckParams();
+
+        public override string Name
+        {
+            get { return "自定义"; }
+        }
+
+        public override byte[] GetCheckBytes(byte[] data)
+        {
+            return Compute(data, p);
+        }
+
+        /// <summary>按给定参数计算校验字节。</summary>
+        public static byte[] Compute(byte[] data, CustomCheckParams p)
+        {
+            if (data == null || p == null || data.Length == 0) return new byte[0];
+
+            int width = p.width == 8 ? 8 : 16;
+            int mask = width == 16 ? 0xFFFF : 0x00FF;
+            int topBit = 1 << (width - 1);
+            int poly = p.poly & mask;
+            int crc = p.init & mask;
+
+            int start = p.skipBytes > 0 ? Math.Min(p.skipBytes, data.Length) : 0;
+            for (int k = start; k < data.Length; k++)
+            {
+                int b = data[k];
+                if (p.refin) b = Reverse8(b);
+                crc ^= b << (width - 8);
+                for (int i = 0; i < 8; i++)
+                {
+                    if ((crc & topBit) != 0) crc = ((crc << 1) ^ poly) & mask;
+                    else crc = (crc << 1) & mask;
+                }
+            }
+
+            if (p.refout) crc = ReverseBits(crc, width);
+            crc ^= p.xorout & mask;
+
+            if (width == 8) return new byte[] { (byte)crc };
+            return p.bigEndian
+                ? new byte[] { (byte)(crc >> 8), (byte)crc }
+                : new byte[] { (byte)crc, (byte)(crc >> 8) };
+        }
+
+        private static int Reverse8(int b)
+        {
+            int r = 0;
+            for (int i = 0; i < 8; i++) { r = (r << 1) | (b & 1); b >>= 1; }
+            return r;
+        }
+
+        private static int ReverseBits(int v, int width)
+        {
+            int r = 0;
+            for (int i = 0; i < width; i++) { r = (r << 1) | (v & 1); v >>= 1; }
+            return r;
+        }
+    }
+
     public class CRC8 : checkBase
     {
         public override string Name
