@@ -70,7 +70,8 @@ namespace SerialAssistant
             checkArr.Add(new CRC16CCITT());
             checkArr.Add(new CRC16RTU());
             checkArr.Add(new CRC8());
-            checkArr.Add(new TouchScreenCheck());   // 触摸屏：跳过 4 字节帧头后按 CRC16/MODBUS 计算
+            // 触摸屏：跳过 4 字节帧头后按 CRC16/MODBUS 计算。现在这套可以用“自定义”配置出来（跳 4 字节 + 8005/FFFF/反射），先注释掉
+            // checkArr.Add(new TouchScreenCheck());
             customCheck = new CustomCheck();        // 自定义：参数在界面里配置
             checkArr.Add(customCheck);
             _checkMethod = checkArr[0];
