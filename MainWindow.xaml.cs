@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -206,6 +207,40 @@ namespace SerialAssistant
 
         // Ctrl+Z：暂停/继续转存
         private void recivePause_Executed(object sender, ExecutedRoutedEventArgs e) { togglePauseReciveSaving(); }
+
+        /// <summary>窗口级快捷键兜底：焦点在文本框里时 Ctrl+Z 留给文本框自己做撤销，不抢占；其它位置才触发“暂停/继续转存”。</summary>
+        private void window_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+            if (e.Key != Key.Z) return;
+            if (Keyboard.FocusedElement is TextBoxBase) return;
+
+            togglePauseReciveSaving();
+            e.Handled = true;
+        }
+
+        /// <summary>HEX 输入框的粘贴：自己把剪贴板内容过滤成十六进制位后一次插入，撤销一次就回到粘贴前。</summary>
+        private void HexBox_PasteExecuted(object sender, ExecutedRoutedEventArgs e)
+        {
+            TextBox box = sender as TextBox;
+            if (box == null || ViewModel == null || !ViewModel.isSendHex || formattingHexText) return;   // ASCII 模式交给默认粘贴
+
+            e.Handled = true;
+
+            string clip = "";
+            try { if (Clipboard.ContainsText()) clip = Clipboard.GetText(); }
+            catch (Exception) { }
+            if (string.IsNullOrEmpty(clip)) return;
+
+            StringBuilder digits = new StringBuilder(clip.Length);
+            foreach (char c in clip)
+            {
+                if (Uri.IsHexDigit(c)) digits.Append(char.ToUpperInvariant(c));
+            }
+            if (digits.Length == 0) return;
+
+            applyHexInput(box, digits.ToString());
+        }
 
         // Ctrl+T：时间列显示年月日开关（与右键菜单勾选项同一个属性）
         private void toggleTimeDate_Executed(object sender, ExecutedRoutedEventArgs e)
@@ -536,17 +571,135 @@ namespace SerialAssistant
             if (ViewModel != null) ViewModel.reflushCheckText();
         }
 
-        // 发送框 / 循环发送区 / 条件发送区的输入框统一自动排版：HEX 模式下只保留十六进制字符、小写转大写、每 2 位插一个空格
+        // 发送框 / 循环发送区 / 条件发送区的输入框统一自动排版：HEX 模式下只保留十六进制字符、小写转大写、每 2 位插一个空格。
+        // 注意：整体给 Text 属性赋值会清空 TextBox 的撤销栈（Ctrl+Z 失效），所以这里一律走“替换选中文本”的文档编辑方式。
         private bool formattingHexText;
 
-        private void sendTextBox_TextChanged(object sender, TextChangedEventArgs e)
+        /// <summary>每个 HEX 输入框上次的规范文本：用来区分“用户新输入”和“撤销/重做排版导致的格式回退”。</summary>
+        private readonly Dictionary<TextBox, string> lastHexNormalized = new Dictionary<TextBox, string>();
+
+        /// <summary>
+        /// HEX 模式下接管键入。注意：不能在 PreviewTextInput 处理过程中直接改文本——
+        /// 中文输入法上屏时改文本会让它把同一串再提交一次（表现为每个字节输入两遍），
+        /// 所以这里只拦下内容，插入动作延后到本轮输入处理结束之后再做；
+        /// 输入法激活时干脆放行，交给系统原生上屏，再由 TextChanged 延后排版。
+        /// </summary>
+        private void HexBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
-            tryFormatHexBox(sender as TextBox);
+            TextBox box = sender as TextBox;
+            if (box == null || ViewModel == null || !ViewModel.isSendHex) return;
+            if (formattingHexText || string.IsNullOrEmpty(e.Text)) return;
+            if (IsImeOn()) return;                 // 输入法激活：交给系统上屏，TextChanged 里再排版
+
+            StringBuilder digits = new StringBuilder(e.Text.Length);
+            foreach (char c in e.Text)
+            {
+                if (Uri.IsHexDigit(c)) digits.Append(char.ToUpperInvariant(c));
+            }
+
+            e.Handled = true;                      // HEX 模式下输入内容统一由这里接管
+            if (digits.Length == 0) return;        // 非十六进制字符直接丢弃
+
+            string pending = digits.ToString();
+            Dispatcher.BeginInvoke((Action)(() =>
+            {
+                if (formattingHexText) return;
+                applyHexInput(box, pending);
+            }), System.Windows.Threading.DispatcherPriority.Input);
         }
 
-        private void HexText_TextChanged(object sender, TextChangedEventArgs e)
+        /// <summary>输入法提交的文本由系统原生写入，这里等这一轮输入处理结束后再统一排版（不能在提交过程中改文本）。</summary>
+        private void HexBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            tryFormatHexBox(sender as TextBox);
+            TextBox box = sender as TextBox;
+            if (box == null || ViewModel == null || !ViewModel.isSendHex || formattingHexText) return;
+
+            Dispatcher.BeginInvoke((Action)(() =>
+            {
+                if (formattingHexText || box.Text == null) return;
+                string raw = box.Text;
+                string normalized = formatHexText(raw);
+                if (normalized == raw)
+                {
+                    lastHexNormalized[box] = normalized;
+                    return;
+                }
+
+                // 规范化结果和上次一样，说明这次文本变化只是格式回退（用户撤销/重做了排版那一步）：不要再排回去
+                string prev = lastHexNormalized.ContainsKey(box) ? lastHexNormalized[box] : null;
+                if (prev != null && prev == normalized) return;
+
+                int caret = box.CaretIndex;
+                int hexBefore = 0;
+                for (int i = 0; i < caret && i < raw.Length; i++)
+                {
+                    if (Uri.IsHexDigit(raw[i])) hexBefore++;
+                }
+                replaceChangedTail(box, raw, normalized, hexBefore);
+            }), System.Windows.Threading.DispatcherPriority.Input);
+        }
+
+        /// <summary>当前输入法是否处于中文（组合输入）状态。</summary>
+        private static bool IsImeOn()
+        {
+            InputMethod im = InputMethod.Current;
+            return im != null && im.ImeState == InputMethodState.On;
+        }
+
+        /// <summary>把 digits 插到当前选区（先删掉选区覆盖的十六进制位），再整体重排并恢复光标。</summary>
+        private void applyHexInput(TextBox box, string digits)
+        {
+            string text = box.Text ?? "";
+            int selStart = box.SelectionStart;
+            int selEnd = selStart + box.SelectionLength;
+
+            int hexAtStart = 0;
+            int hexAtEnd = 0;
+            StringBuilder hexes = new StringBuilder(text.Length);
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (!Uri.IsHexDigit(text[i])) continue;
+                if (i < selStart) hexAtStart++;
+                if (i < selEnd) hexAtEnd++;
+                hexes.Append(char.ToUpperInvariant(text[i]));
+            }
+
+            string newHex = hexes.ToString();
+            if (hexAtEnd > hexAtStart) newHex = newHex.Remove(hexAtStart, hexAtEnd - hexAtStart);
+            newHex = newHex.Insert(Math.Min(hexAtStart, newHex.Length), digits);
+
+            replaceChangedTail(box, text, formatHexText(newHex), hexAtStart + digits.Length);
+        }
+
+        /// <summary>
+        /// 只替换“从第一个不同的字符到结尾”的那一段，前缀保持不动：这样一次编辑的粒度小，
+        /// 撤销时恢复的选区也只落在尾部，不会出现整段文本被全选的情况。digitBeforeCaret 是光标前应有的十六进制位数。
+        /// </summary>
+        private void replaceChangedTail(TextBox box, string raw, string normalized, int digitBeforeCaret)
+        {
+            if (raw == null) raw = "";
+            if (normalized == null) normalized = "";
+            lastHexNormalized[box] = normalized;
+            if (normalized == raw) return;
+
+            int keep = 0;
+            while (keep < raw.Length && keep < normalized.Length && raw[keep] == normalized[keep]) keep++;
+
+            int caret = digitBeforeCaret + digitBeforeCaret / 2;
+            if (caret > normalized.Length) caret = normalized.Length;
+
+            formattingHexText = true;
+            try
+            {
+                box.SelectionStart = keep;
+                box.SelectionLength = raw.Length - keep;
+                box.SelectedText = normalized.Substring(keep);
+                box.CaretIndex = caret;
+            }
+            finally
+            {
+                formattingHexText = false;
+            }
         }
 
         /// <summary>循环发送区/条件发送区的“使能”勾选框：勾选状态直接写回行模型，循环/条件发送只取使能的行。</summary>
@@ -564,35 +717,6 @@ namespace SerialAssistant
 
             conditionSendDataClass conditionRow = box.DataContext as conditionSendDataClass;
             if (conditionRow != null) conditionRow.enable = box.IsChecked == true;
-        }
-
-        private void tryFormatHexBox(TextBox box)
-        {
-            if (formattingHexText || box == null || ViewModel == null || !ViewModel.isSendHex) return;
-
-            string raw = box.Text ?? "";
-            string normalized = formatHexText(raw);
-            if (normalized == raw) return;
-
-            int caret = box.CaretIndex;
-            int hexBefore = 0;
-            for (int i = 0; i < caret && i < raw.Length; i++)
-            {
-                if (Uri.IsHexDigit(raw[i])) hexBefore++;
-            }
-
-            formattingHexText = true;
-            try
-            {
-                box.Text = normalized;
-                int newCaret = hexBefore + hexBefore / 2;
-                if (newCaret > normalized.Length) newCaret = normalized.Length;
-                box.CaretIndex = newCaret;
-            }
-            finally
-            {
-                formattingHexText = false;
-            }
         }
 
         /// <summary>Delete/Backspace 遇到分隔空格时跳过空格删数字，避免自动排版把空格重新插回来导致“删不掉”。</summary>
@@ -646,19 +770,7 @@ namespace SerialAssistant
             }
 
             string normalized = formatHexText(raw.Remove(index, 1));
-
-            formattingHexText = true;
-            try
-            {
-                box.Text = normalized;
-                int newCaret = digitsBefore + digitsBefore / 2;
-                if (newCaret > normalized.Length) newCaret = normalized.Length;
-                box.CaretIndex = newCaret;
-            }
-            finally
-            {
-                formattingHexText = false;
-            }
+            replaceChangedTail(box, raw, normalized, digitsBefore);
         }
 
         private static string formatHexText(string text)
