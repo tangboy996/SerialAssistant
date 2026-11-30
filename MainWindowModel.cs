@@ -68,6 +68,7 @@ namespace SerialAssistant
             checkArr.Add(new CRC16CCITT());
             checkArr.Add(new CRC16RTU());
             checkArr.Add(new CRC8());
+            checkArr.Add(new TouchScreenCheck());   // 触摸屏：跳过 4 字节帧头后按 CRC16/MODBUS 计算
             _checkMethod = checkArr[0];
 
             bandRateArr = new List<int> { 1000, 1200, 2400, 4800, 9600, 14400, 19200, 38400, 56000, 57600, 115200, 194000 };
