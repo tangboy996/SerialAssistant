@@ -102,6 +102,82 @@ namespace SerialAssistant
             dataGrid_recive.Columns[3].Visibility = ViewModel.isDisplayAscii ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // ------------------- 循环发送 / 条件发送 的 CSV 导入导出（表格右键菜单） -------------------
+
+        private void clcSendExport_Click(object sender, RoutedEventArgs e)
+        {
+            if (ViewModel == null) return;
+            exportTableCsv("循环发送.csv", ViewModel.clcSendToCsv(), ViewModel.list_clcSend.Count, "循环发送");
+        }
+
+        private void clcSendImport_Click(object sender, RoutedEventArgs e)
+        {
+            if (ViewModel == null) return;
+            importTableCsv("循环发送", delegate(string text) { return ViewModel.clcSendFromCsv(text); });
+        }
+
+        private void conditionSendExport_Click(object sender, RoutedEventArgs e)
+        {
+            if (ViewModel == null) return;
+            exportTableCsv("条件发送.csv", ViewModel.conditionSendToCsv(), ViewModel.list_conditionSend.Count, "条件发送");
+        }
+
+        private void conditionSendImport_Click(object sender, RoutedEventArgs e)
+        {
+            if (ViewModel == null) return;
+            importTableCsv("条件发送", delegate(string text) { return ViewModel.conditionSendFromCsv(text); });
+        }
+
+        /// <summary>选路径导出 CSV（UTF-8 带 BOM），完成后提示行数。</summary>
+        private bool exportTableCsv(string defaultFileName, string csvText, int rowCount, string tableName)
+        {
+            Microsoft.Win32.SaveFileDialog dlg = new Microsoft.Win32.SaveFileDialog();
+            dlg.Title = "导出" + tableName;
+            dlg.FileName = defaultFileName;
+            dlg.Filter = "CSV 文件 (*.csv)|*.csv|所有文件 (*.*)|*.*";
+            dlg.DefaultExt = "csv";
+            dlg.AddExtension = true;
+            if (dlg.ShowDialog(this) != true) return false;
+
+            try
+            {
+                CsvTableIO.WriteAllText(dlg.FileName, csvText);
+                MessageBox.Show(this, "已导出 " + rowCount + " 行到：\n" + dlg.FileName, "导出完成");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "导出失败：" + ex.Message, "导出失败");
+                return false;
+            }
+        }
+
+        /// <summary>选文件导入 CSV（覆盖当前列表），导入前确认，完成后提示行数与识别到的编码。</summary>
+        private void importTableCsv(string tableName, Func<string, int> import)
+        {
+            Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog();
+            dlg.Title = "从 CSV 导入" + tableName;
+            dlg.Filter = "CSV 文件 (*.csv)|*.csv|所有文件 (*.*)|*.*";
+            if (dlg.ShowDialog(this) != true) return;
+
+            MessageBoxResult answer = MessageBox.Show(this,
+                "导入会覆盖当前“" + tableName + "”列表的全部内容，是否继续？",
+                "从 CSV 导入", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.OK) return;
+
+            try
+            {
+                string encoding;
+                string text = CsvTableIO.ReadAllText(dlg.FileName, out encoding);
+                int count = import(text);
+                MessageBox.Show(this, "已导入 " + count + " 行（" + encoding + "）：\n" + dlg.FileName, "导入完成");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "导入失败：" + ex.Message, "导入失败");
+            }
+        }
+
         private void delRow(object sender, RoutedEventArgs e)
         {
             if (ViewModel == null) return;

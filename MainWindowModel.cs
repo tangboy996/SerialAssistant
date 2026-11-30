@@ -886,6 +886,97 @@ namespace SerialAssistant
             list_conditionSend.Add(item);
         }
 
+        // ------------------- 循环发送 / 条件发送 的 CSV 导入导出 -------------------
+
+        /// <summary>循环发送 → CSV 文本（列：使能,内容）。</summary>
+        public string clcSendToCsv()
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append("使能,内容\r\n");
+            foreach (clcSendDataClass item in list_clcSend)
+            {
+                sb.Append(CsvTableIO.BuildLine(item.enable ? "1" : "0", item.content));
+                sb.Append("\r\n");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>CSV 文本 → 循环发送（覆盖当前列表），返回导入的行数。</summary>
+        public int clcSendFromCsv(string text)
+        {
+            List<List<string>> rows = CsvTableIO.Parse(text);
+            List<clcSendDataClass> parsed = new List<clcSendDataClass>();
+
+            int startRow = 0;
+            if (rows.Count > 0 && CsvTableIO.LooksLikeHeader(rows[0])) startRow = 1;
+            for (int r = startRow; r < rows.Count; r++)
+            {
+                List<string> row = rows[r];
+                if (CsvTableIO.IsBlankRow(row)) continue;
+
+                string enableText = row.Count > 0 ? row[0] : "";
+                string content = row.Count > 1 ? row[1] : "";
+                content = content == null ? "" : content.Trim();
+
+                clcSendDataClass item = new clcSendDataClass();
+                item.content = content;
+                item.enable = string.IsNullOrEmpty((enableText ?? "").Trim())
+                    ? !string.IsNullOrEmpty(content)
+                    : CsvTableIO.ParseBool(enableText, true);
+                parsed.Add(item);
+            }
+
+            list_clcSend.Clear();
+            foreach (clcSendDataClass item in parsed) list_clcSend.Add(item);
+            return parsed.Count;
+        }
+
+        /// <summary>条件发送 → CSV 文本（列：使能,收到,发送）。</summary>
+        public string conditionSendToCsv()
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append("使能,收到,发送\r\n");
+            foreach (conditionSendDataClass item in list_conditionSend)
+            {
+                sb.Append(CsvTableIO.BuildLine(item.enable ? "1" : "0", item.reciveText, item.sendText));
+                sb.Append("\r\n");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>CSV 文本 → 条件发送（覆盖当前列表），返回导入的行数。</summary>
+        public int conditionSendFromCsv(string text)
+        {
+            List<List<string>> rows = CsvTableIO.Parse(text);
+            List<conditionSendDataClass> parsed = new List<conditionSendDataClass>();
+
+            int startRow = 0;
+            if (rows.Count > 0 && CsvTableIO.LooksLikeHeader(rows[0])) startRow = 1;
+            for (int r = startRow; r < rows.Count; r++)
+            {
+                List<string> row = rows[r];
+                if (CsvTableIO.IsBlankRow(row)) continue;
+
+                string enableText = row.Count > 0 ? row[0] : "";
+                string recive = row.Count > 1 ? row[1] : "";
+                string send = row.Count > 2 ? row[2] : "";
+                recive = recive == null ? "" : recive.Trim();
+                send = send == null ? "" : send.Trim();
+
+                conditionSendDataClass item = new conditionSendDataClass();
+                item.reciveText = recive;
+                item.sendText = send;
+                item.enable = string.IsNullOrEmpty((enableText ?? "").Trim())
+                    ? (!string.IsNullOrEmpty(recive) || !string.IsNullOrEmpty(send))
+                    : CsvTableIO.ParseBool(enableText, true);
+                parsed.Add(item);
+            }
+
+            list_conditionSend.Clear();
+            foreach (conditionSendDataClass item in parsed) list_conditionSend.Add(item);
+            return parsed.Count;
+        }
+
         // ------------------- 循环发送 -------------------
 
         private void clcSendThread()

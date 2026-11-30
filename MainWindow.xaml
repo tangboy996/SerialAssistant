@@ -330,6 +330,12 @@
                               IsEnabled="{Binding enableClcSend, Converter={StaticResource InvertConverter}}"
                               ScrollViewer.CanContentScroll="False"
                               PreviewMouseLeftButtonDown="gridCellClickDeselect">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="导出为 CSV" Click="clcSendExport_Click" />
+                                <MenuItem Header="从 CSV 导入" Click="clcSendImport_Click" />
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                                 <Style.Triggers>
@@ -389,6 +395,12 @@
                               IsEnabled="{Binding enableConditionSend, Converter={StaticResource InvertConverter}}"
                               ScrollViewer.CanContentScroll="False"
                               PreviewMouseLeftButtonDown="gridCellClickDeselect">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="导出为 CSV" Click="conditionSendExport_Click" />
+                                <MenuItem Header="从 CSV 导入" Click="conditionSendImport_Click" />
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                                 <Style.Triggers>

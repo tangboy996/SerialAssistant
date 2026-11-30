@@ -59,6 +59,7 @@
     <Compile Include="SaveConflictDialog.cs" />
     <Compile Include="XlsxWriter.cs" />
     <Compile Include="CheckMethods.cs" />
+    <Compile Include="CsvTableIO.cs" />
     <Compile Include="CustomCheckDialog.cs" />
     <Compile Include="Converters.cs" />
     <Compile Include="DelegateCommand.cs" />
