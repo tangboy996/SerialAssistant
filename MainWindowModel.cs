@@ -481,9 +481,6 @@ namespace SerialAssistant
             byte[] data = new byte[count];
             Array.Copy(buffer, data, count);
 
-            // 条件发送
-            if (enableConditionSend) checkConditionSend(data);
-
             // 与源码一致：暂停显示不丢数据，接收行照常入表，只由 reflushDataView 跳过自动滚动
             OneSerialDataClass row = new OneSerialDataClass();
             row.inOrOut = "IN";
@@ -492,6 +489,10 @@ namespace SerialAssistant
             row.asciiData = toAsciiString(data);
 
             addRow(row);
+
+            // 条件发送放在记录之后：先入表“收到的那一帧”，再由它触发发送，
+            // 数据区里发送（OUT）就排在触发它的接收（IN）下面，符合“先收后发”的时序
+            if (enableConditionSend) checkConditionSend(data);
         }
 
         private void checkConditionSend(byte[] data)
