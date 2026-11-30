@@ -328,6 +328,7 @@
                     </UniformGrid>
                     <DataGrid x:Name="clcSendDataGrid" ItemsSource="{Binding list_clcSend}"
                               IsEnabled="{Binding enableClcSend, Converter={StaticResource InvertConverter}}"
+                              ScrollViewer.CanContentScroll="False"
                               PreviewMouseLeftButtonDown="gridCellClickDeselect">
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
@@ -386,6 +387,7 @@
                     </DockPanel>
                     <DataGrid x:Name="conditionSendDataGrid" ItemsSource="{Binding list_conditionSend}"
                               IsEnabled="{Binding enableConditionSend, Converter={StaticResource InvertConverter}}"
+                              ScrollViewer.CanContentScroll="False"
                               PreviewMouseLeftButtonDown="gridCellClickDeselect">
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
