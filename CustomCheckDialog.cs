@@ -94,7 +94,7 @@ namespace SerialAssistant
 
             StackPanel pnlSkip = new StackPanel { Orientation = Orientation.Horizontal };
             TextBox txtSkip = new TextBox { Text = temp.skipBytes.ToString(), Width = 60, VerticalAlignment = VerticalAlignment.Center };
-            TextBlock lbSkip = new TextBlock { Text = "字节（不参与校验，如帧头长度）", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            TextBlock lbSkip = new TextBlock { Text = "字节（不参与校验，如EB 90）", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             pnlSkip.Children.Add(txtSkip);
             pnlSkip.Children.Add(lbSkip);
 
