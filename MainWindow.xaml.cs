@@ -158,6 +158,45 @@ namespace SerialAssistant
             catch (Exception) { }
         }
 
+        // ---------------- 接收区右键菜单：复制单行报文 ----------------
+
+        /// <summary>右键菜单弹出时鼠标相对接收区表格的位置（菜单弹出后鼠标会移到菜单上，需要在打开时记下）。</summary>
+        private Point reciveMenuPos = new Point(-1, -1);
+
+        private void reciveMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            try { reciveMenuPos = Mouse.GetPosition(dataGrid_recive); }
+            catch (Exception) { reciveMenuPos = new Point(-1, -1); }
+        }
+
+        /// <summary>复制右键点到的那一行报文的 HEX 内容（没点中行时退回当前选中行）。</summary>
+        private void menu_copyRow_Click(object sender, RoutedEventArgs e)
+        {
+            OneSerialDataClass row = null;
+
+            if (reciveMenuPos.X >= 0)
+            {
+                DependencyObject d = null;
+                try { d = dataGrid_recive.InputHitTest(reciveMenuPos) as DependencyObject; }
+                catch (Exception) { }
+                while (d != null && !(d is DataGridRow))
+                {
+                    try { d = VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d); }
+                    catch (Exception) { d = null; }
+                }
+                if (d is DataGridRow) row = ((DataGridRow)d).Item as OneSerialDataClass;
+            }
+
+            if (row == null && dataGrid_recive.SelectedCells.Count > 0)
+                row = dataGrid_recive.SelectedCells[0].Item as OneSerialDataClass;
+            if (row == null) return;
+
+            string text = row.hexData;
+            if (string.IsNullOrEmpty(text)) return;
+            try { Clipboard.SetText(text); }
+            catch (Exception) { }
+        }
+
         // ---------------- 接收区内容实时转存：右键菜单开关 ----------------
 
         private void menu_saveFile_Click(object sender, RoutedEventArgs e) { toggleReciveSaving(); }

@@ -238,14 +238,14 @@
                         </DockPanel>
                         <DataGrid x:Name="dataGrid_recive" ItemsSource="{Binding list_allData}" Style="{StaticResource reciveDataGridStyle}" PreviewMouseLeftButtonDown="gridCellClickDeselect">
                             <DataGrid.ContextMenu>
-                                <ContextMenu>
+                                <ContextMenu Opened="reciveMenu_Opened">
                                     <MenuItem x:Name="menu_saveFile" Header="接收区内容转存到文件" Click="menu_saveFile_Click" />
                                     <MenuItem x:Name="menu_pauseFile" Header="暂停转存（Ctrl+Z）" Click="menu_pauseFile_Click" Visibility="Collapsed" />
                                     <MenuItem Header="保存数据区内容到文件" Click="menu_saveData_Click" />
                                     <MenuItem x:Name="menu_showTimeDate" Header="时间列显示年月日  Ctrl+T" IsCheckable="True"
                                               IsChecked="{Binding isShowTimeWithDate, Mode=TwoWay}" />
                                     <Separator />
-                                    <MenuItem Header="复制所有" Click="btn_copy_Click" />
+                                    <MenuItem Header="复制" Click="menu_copyRow_Click" />
                                 </ContextMenu>
                             </DataGrid.ContextMenu>
                             <DataGrid.RowStyle>
