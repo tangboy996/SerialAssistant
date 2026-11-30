@@ -47,6 +47,15 @@ namespace SerialAssistant
         {
             this.mainWindow = mainWindow;
 
+            // 窗口放大/还原时滚动位置不会跟着走，靠几何判定会误认为“用户在看历史”而停止跟随；
+            // 尺寸变化后按当前跟随意图重新贴底。
+            mainWindow.SizeChanged += (s, e) =>
+            {
+                if (isPauseDisplay || !followTail) return;
+                lastAutoScroll = DateTime.MinValue;
+                scrollReciveToEnd();
+            };
+
             //Title = "五味子串口调试助手1.0    BUG联系Tel：18888888888";
             Title = "五味子串口调试助手";
 
@@ -593,20 +602,23 @@ namespace SerialAssistant
         }
 
         /// <summary>
-        /// 节流滚动：50ms 最多滚一次；且只在“当前已贴着底部”时才自动跟随，
+        /// 节流滚动：50ms 最多滚一次；且只在“跟随末尾”时才自动跟随，
         /// 用户向上翻历史时不被强行拽回最后一行。
         /// </summary>
         private DateTime lastAutoScroll = DateTime.MinValue;
+
+        /// <summary>
+        /// 是否跟随末尾。不能每次都用几何位置判断：窗口放大/还原会让视口高度变化而滚动位置不变，
+        /// 几何判定会误认为“用户在看历史”从而永久停止跟随，所以改为记住用户意图。
+        /// </summary>
+        private bool followTail = true;
+
         private void scrollReciveToEnd()
         {
-            if (mainWindow == null || isPauseDisplay) return;
+            if (mainWindow == null || isPauseDisplay || !followTail) return;
             DataGrid grid = mainWindow.dataGrid_recive;
             if (grid == null || list_allData.Count == 0) return;
-
-            // 贴底检测：滚动位置接近最大值（留 2px 容差）才跟随
-            var sv = FindScrollViewer(grid);
-            bool atBottom = sv == null || (sv.ExtentHeight - sv.ViewportHeight - sv.VerticalOffset) < 2.0;
-            if (!atBottom) return;
+            FindScrollViewer(grid); // 确保 ScrollChanged 已挂上（跟随意图靠它维护）
 
             // 非虚拟化或低频场景下保持原行为；虚拟化+高频时 50ms 一次足矣
             if ((DateTime.Now - lastAutoScroll).TotalMilliseconds < 50) return;
@@ -622,7 +634,7 @@ namespace SerialAssistant
         private ScrollViewer cachedReciveScroll;
         private ScrollViewer FindScrollViewer(DataGrid grid)
         {
-            if (cachedReciveScroll != null) return cachedReciveScroll;
+            if (cachedReciveScroll != null && cachedReciveScroll.IsLoaded) return cachedReciveScroll;
             ScrollViewer result = null;
             Action<System.Windows.DependencyObject> walk = null;
             walk = d =>
@@ -635,7 +647,24 @@ namespace SerialAssistant
             };
             walk(grid);
             cachedReciveScroll = result;
+            if (result != null) result.ScrollChanged += reciveScrollChanged;
             return result;
+        }
+
+        /// <summary>
+        /// 滚动状态跟踪：只有“用户往上翻”（位置向小变化）才退出跟随；滚到底部再恢复跟随。
+        /// 不能用 ViewportHeightChange 判断窗口尺寸变化——表格是整行滚动模式，事件里报的变化量与
+        /// ViewportHeight 单位不一致，会造成每帧都误判而把用户的手动滚动拽回底部。
+        /// </summary>
+        private void reciveScrollChanged(object sender, ScrollChangedEventArgs e)
+        {
+            var sv = sender as ScrollViewer;
+            if (sv == null) return;
+
+            if (e.VerticalChange < -0.5) { followTail = false; return; } // 往上翻＝看历史
+
+            double gap = sv.ExtentHeight - sv.ViewportHeight - sv.VerticalOffset;
+            if (gap < 2.0) followTail = true;
         }
 
         /// <summary>
@@ -645,9 +674,11 @@ namespace SerialAssistant
         public void forceScrollReciveToEnd()
         {
             if (mainWindow == null || list_allData.Count == 0) return;
+            followTail = true;                  // 恢复显示＝重新跟随末尾
             lastAutoScroll = DateTime.MinValue; // 重置节流，允许立即滚
             try
             {
+                FindScrollViewer(mainWindow.dataGrid_recive);
                 OneSerialDataClass last = list_allData[list_allData.Count - 1];
                 mainWindow.dataGrid_recive.ScrollIntoView(last);
             }
@@ -1333,6 +1364,7 @@ namespace SerialAssistant
         {
             // 清掉攒批缓冲，避免清空后缓冲里的旧行又渗回来
             lock (pendingLock) pendingRows.Clear();
+            followTail = true;
             list_allData.Clear();
         }
 
