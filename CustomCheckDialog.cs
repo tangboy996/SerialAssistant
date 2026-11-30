@@ -177,17 +177,38 @@ namespace SerialAssistant
             addRow("输出字节序", pnlEndian);
             addWide(tbPreview);
 
-            var buttons = new StackPanel
+            var buttonRow = new DockPanel
             {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right,
+                LastChildFill = false,
                 Margin = new Thickness(0, 4, 0, 0)
             };
+            var btnReset = new Button { Content = "重置", Width = 60 };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             var btnOk = new Button { Content = "确定", Width = 80, Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
             var btnCancel = new Button { Content = "取消", Width = 80, IsCancel = true };
             buttons.Children.Add(btnOk);
             buttons.Children.Add(btnCancel);
-            addWide(buttons);
+            DockPanel.SetDock(buttons, Dock.Right);
+            DockPanel.SetDock(btnReset, Dock.Left);
+            buttonRow.Children.Add(buttons);
+            buttonRow.Children.Add(btnReset);
+            addWide(buttonRow);
+
+            // 重置：把各控件恢复成 CustomCheck 的出厂参数（16 位 / 8005 / FFFF / 0000 / 输入+输出反射 / 跳 4 字节 / 低字节在前）
+            btnReset.Click += (s, e) =>
+            {
+                CustomCheckParams def = new CustomCheckParams();
+                cbWidth.SelectedIndex = def.width == 8 ? 1 : 0;
+                txtPoly.Text = def.poly.ToString("X4");
+                txtInit.Text = def.init.ToString("X4");
+                txtXor.Text = def.xorout.ToString("X4");
+                chkRefin.IsChecked = def.refin;
+                chkRefout.IsChecked = def.refout;
+                txtSkip.Text = def.skipBytes.ToString();
+                rbLittle.IsChecked = !def.bigEndian;
+                rbBig.IsChecked = def.bigEndian;
+                updatePreview();
+            };
 
             btnOk.Click += (s, e) =>
             {

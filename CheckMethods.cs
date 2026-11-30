@@ -184,8 +184,8 @@ namespace SerialAssistant
         public int poly = 0x8005;       // 多项式
         public int init = 0xFFFF;       // 初值
         public int xorout = 0x0000;     // 结果异或值
-        public bool refin = false;      // 输入反射
-        public bool refout = false;     // 输出反射
+        public bool refin = true;       // 输入反射
+        public bool refout = true;      // 输出反射
         public int skipBytes = 4;       // 跳过开头的字节数
         public bool bigEndian = false;  // false：低字节在前；true：高字节在前
     }
