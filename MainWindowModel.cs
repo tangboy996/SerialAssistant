@@ -599,20 +599,37 @@ namespace SerialAssistant
                 stalledHeaderTimeouts = 0; // 有新字节到达，滞留计数清零
                 for (int i = 0; i < count; i++) frameBuffer.Add(buffer[i]);
 
-                // 反复扫描：一批数据里可能有多个帧头，需要切出多行
+                // 反复扫描：一批数据里可能有多个帧头，需要切出多行。
+                // 多个帧头有包含关系时（如 EB 90 EB 90 与 EB 90），同一位置取最长匹配，
+                // 命中后跳过整个帧头再找下一个，避免长帧头内部的短帧头把它拦腰切断。
                 while (true)
                 {
-                    int cut = -1;
-                    // 从下标 1 开始找：帧头出现在缓冲开头(0)说明就是本帧起点，不需要切
-                    for (int pos = 1; pos < frameBuffer.Count; pos++)
+                    // 1) 找第一个帧头起点（最长匹配）
+                    int first = -1, firstLen = 0;
+                    for (int pos = 0; pos < frameBuffer.Count; pos++)
                     {
-                        if (matchAnyHeaderAt(pos, headers))
-                        {
-                            cut = pos;
-                            break;
-                        }
+                        int len = longestHeaderAt(pos, headers);
+                        if (len > 0) { first = pos; firstLen = len; break; }
                     }
-                    if (cut < 0) break;
+                    if (first < 0) break; // 没有帧头，留在缓冲等超时或下一批
+
+                    // 2) 帧头之前若有字节，先单独成行（帧头前的数据不丢弃）
+                    if (first > 0)
+                    {
+                        byte[] before = new byte[first];
+                        frameBuffer.CopyTo(0, before, 0, first);
+                        frameBuffer.RemoveRange(0, first);
+                        rows.Add(before);
+                        continue; // 重新扫描，此时缓冲以帧头开头
+                    }
+
+                    // 3) 缓冲以帧头开头(first==0)：从帧头之后找下一个帧头，定位本帧结束
+                    int cut = -1;
+                    for (int pos = firstLen; pos < frameBuffer.Count; pos++)
+                    {
+                        if (longestHeaderAt(pos, headers) > 0) { cut = pos; break; }
+                    }
+                    if (cut < 0) break; // 下一个帧头还没到，整帧留在缓冲等下一批
 
                     byte[] row = new byte[cut];
                     frameBuffer.CopyTo(0, row, 0, cut);
@@ -659,21 +676,26 @@ namespace SerialAssistant
             if (row != null) onRecive(row, row.Length);
         }
 
-        /// <summary>frameBuffer 的 pos 位置开始是否命中任一帧头（完整匹配）。</summary>
-        private bool matchAnyHeaderAt(int pos, List<byte[]> headers)
+        /// <summary>
+        /// frameBuffer 的 pos 位置开始命中的最长帧头长度（完整匹配）；0 表示没命中。
+        /// 帧头有包含关系时取最长，例如 EB 90 EB 90 与 EB 90 在同一起点同时命中时返回 4。
+        /// </summary>
+        private int longestHeaderAt(int pos, List<byte[]> headers)
         {
+            int best = 0;
             for (int h = 0; h < headers.Count; h++)
             {
                 byte[] header = headers[h];
+                if (header.Length <= best) continue;                 // 已有更长命中，短的跳过
                 if (pos + header.Length > frameBuffer.Count) continue;
                 bool same = true;
                 for (int j = 0; j < header.Length; j++)
                 {
                     if (frameBuffer[pos + j] != header[j]) { same = false; break; }
                 }
-                if (same) return true;
+                if (same) best = header.Length;
             }
-            return false;
+            return best;
         }
 
         /// <summary>缓冲尾部是否是某个帧头的前缀（半包帧头）。返回前缀长度，0 表示不是。</summary>
