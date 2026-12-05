@@ -250,7 +250,7 @@
                                     <MenuItem Header="保存数据区内容到文件" Click="menu_saveData_Click" />
                                     <MenuItem x:Name="menu_showTimeDate" Header="时间列显示年月日  Ctrl+T" IsCheckable="True"
                                               IsChecked="{Binding isShowTimeWithDate, Mode=TwoWay}" />
-                                    <MenuItem x:Name="menu_reciveTimeout" Header="分帧超时设置" Click="menu_reciveTimeout_Click" />
+                                    <MenuItem x:Name="menu_reciveTimeout" Header="分帧设置" Click="menu_reciveTimeout_Click" ToolTip="设置分帧超时与帧头识别（帧头作为额外切分点）" />
                                     <Separator />
                                     <MenuItem Header="复制" Click="menu_copyRow_Click" />
                                 </ContextMenu>

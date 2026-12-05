@@ -246,16 +246,21 @@ namespace SerialAssistant
             catch (Exception) { reciveMenuPos = new Point(-1, -1); }
 
             if (menu_reciveTimeout != null && ViewModel != null)
-                menu_reciveTimeout.Header = "分帧超时设置（当前 " + ViewModel.reciveTimeoutMs + "ms）";
+            {
+                string state = ViewModel.enableFrameHeader ? "，帧头" + ViewModel.frameHeadersText.Split(new[] { '\n', '|' }, StringSplitOptions.RemoveEmptyEntries).Length + " 个" : "，帧头关";
+                menu_reciveTimeout.Header = "分帧设置（超时 " + ViewModel.reciveTimeoutMs + "ms" + state + "）";
+            }
         }
 
-        /// <summary>数据区右键：修改分帧超时（连续多少 ms 无新字节算一帧结束）。立即对后续接收生效。</summary>
+        /// <summary>数据区右键：修改分帧超时与帧头列表。立即对后续接收生效。</summary>
         private void menu_reciveTimeout_Click(object sender, RoutedEventArgs e)
         {
             if (ViewModel == null) return;
-            int value;
-            if (!ReciveTimeoutDialog.Show(this, ViewModel.reciveTimeoutMs, out value)) return;
-            ViewModel.reciveTimeoutMs = value;
+            ReciveTimeoutDialog.Result result;
+            if (!ReciveTimeoutDialog.Show(this, ViewModel.reciveTimeoutMs, ViewModel.enableFrameHeader, ViewModel.frameHeadersText, out result)) return;
+            ViewModel.reciveTimeoutMs = result.TimeoutMs;
+            ViewModel.enableFrameHeader = result.EnableFrameHeader;
+            ViewModel.frameHeadersText = result.FrameHeadersText;
         }
 
         /// <summary>复制右键点到的那一行报文的 HEX 内容（没点中行时退回当前选中行）。</summary>

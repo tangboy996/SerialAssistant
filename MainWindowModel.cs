@@ -226,6 +226,72 @@ namespace SerialAssistant
             }
         }
 
+        // ------- 多帧头识别（额外切分点，默认关闭；不影响无帧头报文的超时分帧） -------
+
+        /// <summary>是否启用帧头识别。启用后帧头只作为“额外切分点”，不是成帧门槛。</summary>
+        private volatile bool _enableFrameHeader = false;
+        public bool enableFrameHeader
+        {
+            get { return _enableFrameHeader; }
+            set
+            {
+                if (_enableFrameHeader == value) return;
+                _enableFrameHeader = value;
+                OnPropertyChanged("enableFrameHeader");
+                // 切换模式时丢弃残留缓冲，避免半帧头跨模式拼接出错
+                lock (frameBuffer) { frameBuffer.Clear(); stalledHeaderTimeouts = 0; }
+            }
+        }
+
+        /// <summary>
+        /// 帧头列表文本：每行一个帧头，HEX 形式（空格/逗号/0x 都忽略），如“EB 90 EB 90”。
+        /// </summary>
+        private string _frameHeadersText = "";
+        public string frameHeadersText
+        {
+            get { return _frameHeadersText; }
+            set
+            {
+                _frameHeadersText = value ?? "";
+                OnPropertyChanged("frameHeadersText");
+                parsedFrameHeaders = parseFrameHeaders(_frameHeadersText);
+                lock (frameBuffer) { frameBuffer.Clear(); stalledHeaderTimeouts = 0; }
+            }
+        }
+
+        /// <summary>解析后的帧头字节序列（不可变引用，整体替换，接收线程读引用无需加锁）。</summary>
+        private volatile List<byte[]> parsedFrameHeaders = new List<byte[]>();
+
+        /// <summary>接收线程跨 Read 保留的字节缓冲，用于帧头扫描与切分。</summary>
+        private readonly List<byte> frameBuffer = new List<byte>();
+
+        /// <summary>缓冲里滞留的半包帧头连续经历多少次超时仍无新字节（防止永远卡住）。</summary>
+        private int stalledHeaderTimeouts = 0;
+        private const int MaxStalledHeaderTimeouts = 3;
+
+        /// <summary>把每行一个的 HEX 文本解析成帧头字节序列；空行/非法行忽略。</summary>
+        private static List<byte[]> parseFrameHeaders(string text)
+        {
+            List<byte[]> result = new List<byte[]>();
+            if (string.IsNullOrEmpty(text)) return result;
+
+            string[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+            foreach (string line in lines)
+            {
+                StringBuilder hex = new StringBuilder();
+                foreach (char c in line)
+                {
+                    if (Uri.IsHexDigit(c)) hex.Append(char.ToUpperInvariant(c));
+                }
+                if (hex.Length == 0 || hex.Length % 2 != 0) continue; // 空的或落单一位的帧头无效
+                byte[] header = new byte[hex.Length / 2];
+                for (int i = 0; i < header.Length; i++)
+                    header[i] = Convert.ToByte(hex.ToString(i * 2, 2), 16);
+                result.Add(header);
+            }
+            return result;
+        }
+
         private int _sendMessageNum = 0;
         public int sendMessageNum
         {
@@ -470,8 +536,9 @@ namespace SerialAssistant
         // ------------------- 接收 -------------------
 
         /// <summary>
-        /// 接收线程：与原程序一致——先阻塞读，把一次“连续到达”的字节全部攒起来，读到超时（帧间隔）才作为一帧入库。
-        /// 不能按 BytesToRead 一次一读，否则 4800bps 下一条报文会被拆成好几行碎片。
+        /// 接收线程：默认与原程序一致——阻塞读，把一次“连续到达”的字节攒起来，读到超时（帧间隔）才作为一帧入库。
+        /// 开启帧头识别后改为：跨 Read 攒进 frameBuffer，扫到任一配置帧头就把之前攒的字节切成一行，
+        /// 帧头保留在新行开头；读超时则把缓冲剩余作为一行提交（无帧头报文仍靠超时成行）。
         /// </summary>
         public void reciveThread(object obj)
         {
@@ -484,6 +551,7 @@ namespace SerialAssistant
 
                 byte[] buffer = new byte[1024];
                 int num = 0;
+                bool timedOut = false;
                 try
                 {
                     int got;
@@ -495,6 +563,7 @@ namespace SerialAssistant
                 catch (TimeoutException)
                 {
                     // 读超时＝这一帧字节之间的间隔到了（分帧超时，默认 17ms），按一次接收结束处理
+                    timedOut = true;
                 }
                 catch (Exception)
                 {
@@ -502,10 +571,131 @@ namespace SerialAssistant
                     Thread.Sleep(30);
                 }
 
-                if (num > 0) onRecive(buffer, num);
+                if (num > 0)
+                {
+                    if (enableFrameHeader) feedFrameHeaderMode(buffer, num);
+                    else onRecive(buffer, num);
+                }
+                // 帧头模式下读超时：把缓冲剩余作为一行提交（无帧头报文靠它成行）
+                if (enableFrameHeader && timedOut) flushFrameBufferOnTimeout();
 
                 Thread.Sleep(10);
             }
+        }
+
+        /// <summary>
+        /// 帧头模式：把新读到的字节并入 frameBuffer，边攒边找帧头。
+        /// 找到帧头 → 把帧头之前攒的字节作为一行提交；帧头处开新行。
+        /// 没找到 → 留在缓冲里等下一批（因此帧头跨两次 Read 也能拼起来）。
+        /// </summary>
+        private void feedFrameHeaderMode(byte[] buffer, int count)
+        {
+            List<byte[]> headers = parsedFrameHeaders;
+            List<byte[]> rows = new List<byte[]>();
+
+            // 缓冲只在接收线程内读写；配置变更时 UI 线程会清空它，故加锁
+            lock (frameBuffer)
+            {
+                stalledHeaderTimeouts = 0; // 有新字节到达，滞留计数清零
+                for (int i = 0; i < count; i++) frameBuffer.Add(buffer[i]);
+
+                // 反复扫描：一批数据里可能有多个帧头，需要切出多行
+                while (true)
+                {
+                    int cut = -1;
+                    // 从下标 1 开始找：帧头出现在缓冲开头(0)说明就是本帧起点，不需要切
+                    for (int pos = 1; pos < frameBuffer.Count; pos++)
+                    {
+                        if (matchAnyHeaderAt(pos, headers))
+                        {
+                            cut = pos;
+                            break;
+                        }
+                    }
+                    if (cut < 0) break;
+
+                    byte[] row = new byte[cut];
+                    frameBuffer.CopyTo(0, row, 0, cut);
+                    frameBuffer.RemoveRange(0, cut);
+                    rows.Add(row);
+                }
+            }
+
+            // onRecive 放到锁外，避免持锁时做条件发送等耗时操作
+            for (int i = 0; i < rows.Count; i++) onRecive(rows[i], rows[i].Length);
+        }
+
+        /// <summary>
+        /// 读超时：把缓冲剩余提交为一行。若尾部恰好是某个帧头的前缀（半包帧头），
+        /// 只提交前缀之前的部分，把前缀留在缓冲里等下一批拼完整——避免跨 Read 的帧头被拦腰切开。
+        /// </summary>
+        private void flushFrameBufferOnTimeout()
+        {
+            List<byte[]> headers = parsedFrameHeaders;
+            byte[] row = null;
+            lock (frameBuffer)
+            {
+                if (frameBuffer.Count == 0) return;
+
+                int keep = partialHeaderSuffixLength(headers);  // 尾部半包帧头长度
+                if (keep > 0)
+                {
+                    // 尾部是半包帧头：先留着等下一批拼完整；连续多次超时仍无新字节则强制提交，避免卡死
+                    stalledHeaderTimeouts++;
+                    if (stalledHeaderTimeouts >= MaxStalledHeaderTimeouts)
+                    {
+                        keep = 0;
+                        stalledHeaderTimeouts = 0;
+                    }
+                }
+                int emit = frameBuffer.Count - keep;
+                if (emit > 0)
+                {
+                    row = new byte[emit];
+                    frameBuffer.CopyTo(0, row, 0, emit);
+                    frameBuffer.RemoveRange(0, emit);
+                }
+            }
+            if (row != null) onRecive(row, row.Length);
+        }
+
+        /// <summary>frameBuffer 的 pos 位置开始是否命中任一帧头（完整匹配）。</summary>
+        private bool matchAnyHeaderAt(int pos, List<byte[]> headers)
+        {
+            for (int h = 0; h < headers.Count; h++)
+            {
+                byte[] header = headers[h];
+                if (pos + header.Length > frameBuffer.Count) continue;
+                bool same = true;
+                for (int j = 0; j < header.Length; j++)
+                {
+                    if (frameBuffer[pos + j] != header[j]) { same = false; break; }
+                }
+                if (same) return true;
+            }
+            return false;
+        }
+
+        /// <summary>缓冲尾部是否是某个帧头的前缀（半包帧头）。返回前缀长度，0 表示不是。</summary>
+        private int partialHeaderSuffixLength(List<byte[]> headers)
+        {
+            if (frameBuffer.Count == 0) return 0;
+            int best = 0;
+            for (int h = 0; h < headers.Count; h++)
+            {
+                byte[] header = headers[h];
+                int max = Math.Min(header.Length - 1, frameBuffer.Count);
+                for (int k = max; k > best; k--)
+                {
+                    bool same = true;
+                    for (int j = 0; j < k; j++)
+                    {
+                        if (frameBuffer[frameBuffer.Count - k + j] != header[j]) { same = false; break; }
+                    }
+                    if (same) { best = k; break; }
+                }
+            }
+            return best;
         }
 
         private void onRecive(byte[] buffer, int count)
@@ -1393,6 +1583,13 @@ namespace SerialAssistant
                 if (!string.IsNullOrEmpty(timeout) && int.TryParse(timeout, out timeoutValue))
                     reciveTimeoutMs = timeoutValue;
 
+                // 帧头识别：默认关闭；帧头列表每行一个，| 是分隔（与现有多行配置一致）
+                string headerEnable = Get(config, "enableFrameHeader");
+                enableFrameHeader = headerEnable == "1";
+                string headers = Get(config, "frameHeaders");
+                if (!string.IsNullOrEmpty(headers))
+                    frameHeadersText = headers.Replace('|', '\n');
+
                 string clc = Get(config, "clcSendText");
                 if (!string.IsNullOrEmpty(clc))
                 {
@@ -1468,6 +1665,8 @@ namespace SerialAssistant
                 config["clcInterval"] = clcInterval ?? "0";
                 config["isShowTimeWithDate"] = isShowTimeWithDate ? "1" : "0";
                 config["reciveTimeoutMs"] = reciveTimeoutMs.ToString();
+                config["enableFrameHeader"] = enableFrameHeader ? "1" : "0";
+                config["frameHeaders"] = (frameHeadersText ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Replace('\n', '|');
 
                 StringBuilder clc = new StringBuilder();
                 StringBuilder clcEnable = new StringBuilder();
