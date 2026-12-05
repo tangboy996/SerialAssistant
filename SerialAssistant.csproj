@@ -61,6 +61,7 @@
     <Compile Include="CheckMethods.cs" />
     <Compile Include="CsvTableIO.cs" />
     <Compile Include="CustomCheckDialog.cs" />
+    <Compile Include="ReciveTimeoutDialog.cs" />
     <Compile Include="Converters.cs" />
     <Compile Include="DelegateCommand.cs" />
     <Compile Include="ResourceHelper.cs" />

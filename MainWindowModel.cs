@@ -206,6 +206,26 @@ namespace SerialAssistant
             set { SetField(ref _isShowTimeWithDate, value); }
         }
 
+        /// <summary>
+        /// 分帧超时（ms）：连续这么久读不到新字节就认为一条报文结束。默认 17ms（原程序值）。
+        /// 通过数据区右键菜单修改；串口已打开时同步写回，立即对后续接收生效。
+        /// </summary>
+        private int _reciveTimeoutMs = 17;
+        public int reciveTimeoutMs
+        {
+            get { return _reciveTimeoutMs; }
+            set
+            {
+                int v = value < 1 ? 1 : (value > 1000 ? 1000 : value);
+                if (!SetField(ref _reciveTimeoutMs, v)) return;
+                SerialPort sp = serialPort;
+                if (sp != null && commIsOpen)
+                {
+                    try { sp.ReadTimeout = v; } catch (Exception) { }
+                }
+            }
+        }
+
         private int _sendMessageNum = 0;
         public int sendMessageNum
         {
@@ -398,8 +418,8 @@ namespace SerialAssistant
                     (Parity)Enum.Parse(typeof(Parity), verfyBits),
                     dataBits,
                     (StopBits)stopBits);
-                // 与原程序一致：17ms 读超时，用“读超时”判定一条报文的结束（4800bps 下一个字节约 2ms）
-                serialPort.ReadTimeout = 17;
+                // 读超时判定一条报文的结束（4800bps 下一个字节约 2ms）；值由数据区右键菜单配置，默认 17ms（原程序值）
+                serialPort.ReadTimeout = reciveTimeoutMs;
                 serialPort.WriteTimeout = 1000;
                 serialPort.Open();
             }
@@ -474,7 +494,7 @@ namespace SerialAssistant
                 }
                 catch (TimeoutException)
                 {
-                    // 读超时＝这一帧字节之间的间隔到了（原程序 ReadTimeout=17ms），按一次接收结束处理
+                    // 读超时＝这一帧字节之间的间隔到了（分帧超时，默认 17ms），按一次接收结束处理
                 }
                 catch (Exception)
                 {
@@ -1367,6 +1387,12 @@ namespace SerialAssistant
                 string showDate = Get(config, "isShowTimeWithDate");
                 if (showDate != null) isShowTimeWithDate = showDate == "1";
 
+                // 分帧超时：旧配置没有该键时保持默认 17ms（原程序值）
+                string timeout = Get(config, "reciveTimeoutMs");
+                int timeoutValue;
+                if (!string.IsNullOrEmpty(timeout) && int.TryParse(timeout, out timeoutValue))
+                    reciveTimeoutMs = timeoutValue;
+
                 string clc = Get(config, "clcSendText");
                 if (!string.IsNullOrEmpty(clc))
                 {
@@ -1441,6 +1467,7 @@ namespace SerialAssistant
                 config["sendText"] = sendText ?? "";
                 config["clcInterval"] = clcInterval ?? "0";
                 config["isShowTimeWithDate"] = isShowTimeWithDate ? "1" : "0";
+                config["reciveTimeoutMs"] = reciveTimeoutMs.ToString();
 
                 StringBuilder clc = new StringBuilder();
                 StringBuilder clcEnable = new StringBuilder();
